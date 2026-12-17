@@ -6,6 +6,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any
 
@@ -155,10 +156,31 @@ def assemble_airport_snapshots(
     icaos: list[str] | None = None,
     include_opensky: bool = True,
 ) -> list[dict[str, Any]]:
-    """Fetch live METAR, TAF, Open-Meteo hourly, and OpenSky ADS-B for selected hubs."""
+    """Fetch live METAR, TAF, Open-Meteo hourly, and OpenSky ADS-B concurrently."""
     targets = icaos or list(AIRPORTS.keys())
-    metar_map = fetch_metar_map(targets)
-    taf_map = fetch_taf_map(targets)
+    with ThreadPoolExecutor(max_workers=min(8, max(2, len(targets) * 2))) as pool:
+        metar_fut = pool.submit(fetch_metar_map, targets, 3.0)
+        taf_fut = pool.submit(fetch_taf_map, targets, 3.0)
+        meteo_futs = {
+            c: pool.submit(fetch_open_meteo_hourly, AIRPORTS[c]["lat"], AIRPORTS[c]["lon"], 3.0)
+            for c in targets
+        }
+        sky_futs = (
+            {
+                c: pool.submit(fetch_opensky_box, AIRPORTS[c]["lat"], AIRPORTS[c]["lon"], 3.0)
+                for c in targets
+            }
+            if include_opensky
+            else {}
+        )
+        metar_map = metar_fut.result()
+        taf_map = taf_fut.result()
+        hourly_map = {c: f.result() for c, f in meteo_futs.items()}
+        opensky_map = {
+            c: (sky_futs[c].result() if c in sky_futs else {"status": "skipped", "total_aircraft": 0, "low_altitude_count": 0, "sample_aircraft": []})
+            for c in targets
+        }
+
     now_epoch = int(time.time())
     now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -174,8 +196,8 @@ def assemble_airport_snapshots(
         parsed_m = parse_metar(raw_m)
         raw_t = str(taf_map.get(code, {}).get("rawTAF") or "")
         parsed_t = parse_taf(raw_t)
-        hourly = fetch_open_meteo_hourly(meta["lat"], meta["lon"])
-        opensky = fetch_opensky_box(meta["lat"], meta["lon"]) if include_opensky else {"status": "skipped", "total_aircraft": 0, "low_altitude_count": 0, "sample_aircraft": []}
+        hourly = hourly_map[code]
+        opensky = opensky_map[code]
 
         verdict_jet = evaluate_passenger_verdict(meta, parsed_m, parsed_t, hourly, "CAT3B_JET")
         verdict_reg = evaluate_passenger_verdict(meta, parsed_m, parsed_t, hourly, "CAT1_REGIONAL")
