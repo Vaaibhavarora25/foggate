@@ -1,5 +1,743 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>FogGate</title></head>
-<body><h1>FogGate</h1></body>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FogGate - North India CAT-III Runway Fog Engine</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #101214;
+    --card: #171a1e;
+    --border: #272b32;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --green: #22c55e;
+    --amber: #eab308;
+    --red: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 12px;
+  }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    margin-bottom: 10px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .brand .sub { font-size: 12px; color: var(--muted); }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 7px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+  }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    font-size: 12px;
+    font-family: var(--sans);
+    cursor: pointer;
+  }
+  button:hover { border-color: #4b5563; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.primary { border-color: var(--green); color: var(--green); }
+  button.amber { border-color: var(--amber); color: var(--amber); }
+  .banner-replay {
+    display: none;
+    background: #1f1a10;
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .banner-replay.visible { display: block; }
+  .status-strip {
+    display: none;
+    padding: 7px 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .status-strip.visible { display: block; }
+  .status-strip.err { border-color: var(--red); color: var(--red); }
+  .status-strip.ok { border-color: var(--green); color: var(--green); }
+  .hub-strip {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 960px) { .hub-strip { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 520px) { .hub-strip { grid-template-columns: repeat(2, 1fr); } }
+  .hub-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .hub-card.active { border-color: var(--text); background: #1e2228; }
+  .hub-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .hub-iata { font-family: var(--mono); font-weight: 700; font-size: 14px; }
+  .pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    text-transform: uppercase;
+  }
+  .pill.green { color: var(--green); border-color: var(--green); }
+  .pill.amber { color: var(--amber); border-color: var(--amber); }
+  .pill.red { color: var(--red); border-color: var(--red); }
+  .hub-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 58% 42%;
+    gap: 12px;
+    align-items: start;
+  }
+  @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 12px;
+  }
+  .card-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  #map { height: 290px; width: 100%; background: #0b0d0f; border: 1px solid var(--border); }
+  .metar-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin-bottom: 8px;
+  }
+  .metar-label { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+  .wx-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .metric-box { background: var(--bg); border: 1px solid var(--border); padding: 6px 8px; }
+  .metric-k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .metric-v { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 10px; }
+  .split-tables { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 720px) { .split-tables { grid-template-columns: 1fr; } }
+  .tier-toggle { display: flex; gap: 6px; }
+  .tier-toggle button.active { border-color: var(--text); background: #23272e; font-weight: 600; }
+  .verdict-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 10px;
+    margin-top: 8px;
+  }
+  .verdict-status { font-family: var(--mono); font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .form-field label { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+  .form-field input, .form-field select {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 8px;
+    font-size: 12px;
+    font-family: var(--mono);
+  }
+  .watch-list { margin-top: 10px; max-height: 150px; overflow-y: auto; }
+  .watch-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  audio { width: 100%; height: 34px; margin-top: 6px; }
+  .kv-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 11px; }
+  .kv-row .k { color: var(--muted); }
+  .kv-row .v { font-family: var(--mono); word-break: break-all; text-align: right; max-width: 68%; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>FogGate</h1>
+    <span class="sub">North India CAT-III Runway Fog Engine</span>
+    <div class="badges">
+      <span class="badge" id="b-store">store: --</span>
+      <span class="badge" id="b-region">region: --</span>
+      <span class="badge" id="b-polly">polly: --</span>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="btn-ingest" class="primary">Refresh Live Feeds</button>
+    <button id="btn-replay" class="amber">Replay Jan 14 2024 DEL Blackout</button>
+  </div>
+</header>
+
+<div id="replay-banner" class="banner-replay">
+  HISTORICAL REPLAY: Modeled on Jan 14, 2024 Delhi IGI CAT-IIIB Fog Event
+</div>
+
+<div id="status-strip" class="status-strip"></div>
+
+<section class="hub-strip" id="hub-strip"></section>
+
+<main class="main-grid">
+  <div class="col">
+    <section class="card">
+      <div class="card-hdr">
+        <span class="card-title" id="map-title">Airfield &amp; ADS-B Sector</span>
+        <span class="badge" id="opensky-badge">OPENSKY: --</span>
+      </div>
+      <div id="map"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-hdr">
+        <span class="card-title">METAR / TAF Telemetry</span>
+        <span class="badge" id="metar-time">--</span>
+      </div>
+      <div class="wx-metrics">
+        <div class="metric-box"><div class="metric-k">Effective RVR</div><div class="metric-v" id="m-rvr">--</div></div>
+        <div class="metric-box"><div class="metric-k">Prevailing Vis</div><div class="metric-v" id="m-vis">--</div></div>
+        <div class="metric-box"><div class="metric-k">Temp / Dew</div><div class="metric-v" id="m-temp">--</div></div>
+        <div class="metric-box"><div class="metric-k">Wind / QNH</div><div class="metric-v" id="m-wind">--</div></div>
+      </div>
+      <div class="metar-label">Raw ICAO METAR</div>
+      <div class="metar-box" id="raw-metar">--</div>
+      <div class="metar-label">Raw 24h TAF</div>
+      <div class="metar-box" id="raw-taf">--</div>
+    </section>
+
+    <section class="card">
+      <div class="card-hdr">
+        <span class="card-title">TAF Forecast Windows &amp; Solar Burn-Off</span>
+      </div>
+      <div class="split-tables">
+        <div>
+          <div class="metar-label">Chronological TAF Windows</div>
+          <table>
+            <thead><tr><th>Window UTC</th><th>Kind</th><th>Vis (m)</th><th>CAT</th></tr></thead>
+            <tbody id="taf-tbody"></tbody>
+          </table>
+        </div>
+        <div>
+          <div class="metar-label">Hourly Dew-Spread &amp; Burn-Off</div>
+          <table>
+            <thead><tr><th>Time UTC</th><th>Spread</th><th>Vis (m)</th><th>Solar W/m2</th></tr></thead>
+            <tbody id="burn-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <div class="card-hdr">
+        <span class="card-title">Passenger Departure Verdict</span>
+        <div class="tier-toggle">
+          <button id="tier-jet" class="active">CAT3B_JET</button>
+          <button id="tier-reg">CAT1_REGIONAL</button>
+        </div>
+      </div>
+      <div class="verdict-box">
+        <div class="verdict-status" id="v-status">--</div>
+        <div id="v-advice" style="margin-bottom:6px;">--</div>
+        <div class="muted mono" style="font-size:11px;" id="v-burnoff">Burn-off estimate: --</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-hdr">
+        <span class="card-title">Bilingual Briefing (Polly Aditi)</span>
+        <span class="badge" id="polly-status">IDLE</span>
+      </div>
+      <div class="muted" id="polly-note" style="font-size:12px;">No transition audio generated for current state.</div>
+      <audio id="polly-audio" controls style="display:none;"></audio>
+    </section>
+
+    <section class="card">
+      <div class="card-hdr">
+        <span class="card-title">Passenger Flight Watch Subscription</span>
+      </div>
+      <form id="watch-form">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="w-icao">Airport ICAO</label>
+            <select id="w-icao">
+              <option value="VIDP">VIDP (DEL)</option>
+              <option value="VICG">VICG (IXC)</option>
+              <option value="VIAR">VIAR (ATQ)</option>
+              <option value="VILK">VILK (LKO)</option>
+              <option value="VIJP">VIJP (JAI)</option>
+              <option value="VISR">VISR (SXR)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="w-flight">Flight Number</label>
+            <input id="w-flight" type="text" value="6E-204" required>
+          </div>
+          <div class="form-field">
+            <label for="w-tier">Aircraft Tier</label>
+            <select id="w-tier">
+              <option value="CAT3B_JET">CAT3B_JET</option>
+              <option value="CAT1_REGIONAL">CAT1_REGIONAL</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="w-contact">Passenger Contact</label>
+            <input id="w-contact" type="text" value="traveler@example.com" required>
+          </div>
+        </div>
+        <button type="submit" class="primary" style="width:100%;">Arm Flight Watch</button>
+      </form>
+      <div class="watch-list" id="watch-list"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-hdr">
+        <span class="card-title">AWS Pipeline &amp; Audit Trace</span>
+      </div>
+      <div class="kv-row"><span class="k">State Epoch</span><span class="v" id="a-epoch">--</span></div>
+      <div class="kv-row"><span class="k">Transition</span><span class="v" id="a-trans">--</span></div>
+      <div class="kv-row"><span class="k">SFN Execution ARN</span><span class="v" id="a-sfn">--</span></div>
+      <div class="metar-label" style="margin-top:8px;">Recent DynamoDB Delta History</div>
+      <table>
+        <thead><tr><th>Epoch</th><th>CAT</th><th>RVR (m)</th><th>Captured</th></tr></thead>
+        <tbody id="hist-tbody"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const state = {
+    airports: [],
+    selectedIcao: "VIDP",
+    selectedTier: "CAT3B_JET",
+    detail: null,
+    map: null,
+    visCircle: null,
+    aircraftLayer: null
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function catColor(cat) {
+    if (!cat) return "green";
+    const c = cat.toUpperCase();
+    if (c.includes("IIIB") || c.includes("BELOW")) return "red";
+    if (c.includes("II") || c.includes("IIIA")) return "amber";
+    return "green";
+  }
+
+  function verdictColor(v) {
+    if (!v) return "var(--text)";
+    const s = v.toUpperCase();
+    if (s.includes("HIGH_DIVERSION")) return "var(--red)";
+    if (s.includes("HOLD")) return "var(--amber)";
+    return "var(--green)";
+  }
+
+  function showStatus(msg, isError) {
+    const el = $("status-strip");
+    el.textContent = msg;
+    el.className = "status-strip visible " + (isError ? "err" : "ok");
+  }
+
+  async function api(url, opts) {
+    const res = await fetch(url, opts);
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      const err = new Error(data.detail || data.message || ("HTTP " + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function initMap() {
+    state.map = L.map("map", { zoomControl: true }).setView([28.5562, 77.1000], 10);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      attribution: "&copy; OpenStreetMap &copy; CARTO",
+      maxZoom: 18
+    }).addTo(state.map);
+    state.aircraftLayer = L.layerGroup().addTo(state.map);
+  }
+
+  function updateMap(ap) {
+    if (!state.map || !ap) return;
+    const lat = Number(ap.lat) || 28.5562;
+    const lon = Number(ap.lon) || 77.1000;
+    state.map.setView([lat, lon], 10);
+
+    if (state.visCircle) state.map.removeLayer(state.visCircle);
+    const colorMap = { green: "#22c55e", amber: "#eab308", red: "#ef4444" };
+    const col = colorMap[catColor(ap.cat_category)];
+    const rvr = Math.max(Number(ap.effective_rvr_m) || 500, 150);
+
+    state.visCircle = L.circle([lat, lon], {
+      radius: rvr * 2,
+      color: col,
+      fillColor: col,
+      fillOpacity: 0.12,
+      weight: 1.5
+    }).addTo(state.map);
+
+    state.aircraftLayer.clearLayers();
+    const osky = ap.opensky || {};
+    $("opensky-badge").textContent = "OPENSKY: " + (osky.status || "N/A") +
+      " | AC: " + (osky.total_aircraft ?? 0) +
+      " | LOW: " + (osky.low_altitude_count ?? 0);
+
+    (osky.sample_aircraft || []).forEach((ac) => {
+      if (ac.lat == null || ac.lon == null) return;
+      const m = L.circleMarker([ac.lat, ac.lon], {
+        radius: 4,
+        color: "#e5e7eb",
+        fillColor: ac.on_ground ? "#9ca3af" : "#22c55e",
+        fillOpacity: 0.9,
+        weight: 1
+      });
+      const tip = (ac.callsign || "UNKNOWN") + " | alt: " + (ac.alt_m ?? "--") + "m | vel: " + (ac.vel_ms ?? "--") + "m/s";
+      m.bindTooltip(tip);
+      m.addTo(state.aircraftLayer);
+    });
+  }
+
+  function renderHubStrip() {
+    const strip = $("hub-strip");
+    strip.textContent = "";
+    state.airports.forEach((ap) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hub-card" + (ap.icao === state.selectedIcao ? " active" : "");
+      btn.onclick = () => selectAirport(ap.icao);
+
+      const top = document.createElement("div");
+      top.className = "hub-top";
+      const iata = document.createElement("span");
+      iata.className = "hub-iata";
+      iata.textContent = ap.iata + "/" + ap.icao;
+      const pill = document.createElement("span");
+      pill.className = "pill " + catColor(ap.cat_category);
+      pill.textContent = ap.cat_category || "UNKNOWN";
+      top.append(iata, pill);
+
+      const meta = document.createElement("div");
+      meta.className = "hub-meta";
+      const city = document.createElement("span");
+      city.textContent = ap.city || ap.name || "";
+      const rvr = document.createElement("span");
+      rvr.className = "mono";
+      rvr.textContent = (ap.effective_rvr_m ?? "--") + " m";
+      meta.append(city, rvr);
+
+      btn.append(top, meta);
+      strip.appendChild(btn);
+    });
+  }
+
+  function renderAirport(ap) {
+    if (!ap) return;
+    $("replay-banner").className = "banner-replay" + (ap.is_replay ? " visible" : "");
+    $("map-title").textContent = ap.iata + " (" + ap.icao + ") - " + (ap.name || "");
+    $("metar-time").textContent = ap.captured_iso || "--";
+
+    $("m-rvr").textContent = (ap.effective_rvr_m ?? "--") + " m";
+    $("m-vis").textContent = (ap.prevailing_vis_m ?? "--") + " m";
+    $("m-temp").textContent = (ap.temp_c ?? "--") + "C / " + (ap.dew_c ?? "--") + "C";
+    $("m-wind").textContent = (ap.wind_kt ?? "--") + "kt / " + (ap.qnh_hpa ?? "--");
+    $("raw-metar").textContent = ap.raw_metar || "N/A";
+    $("raw-taf").textContent = ap.raw_taf || "N/A";
+
+    const tafBody = $("taf-tbody");
+    tafBody.textContent = "";
+    (ap.taf_windows || []).forEach((w) => {
+      const tr = document.createElement("tr");
+      [w.window_utc, w.kind, w.vis_m, w.cat_category].forEach((val, idx) => {
+        const td = document.createElement("td");
+        td.className = "mono";
+        if (idx === 3) {
+          const p = document.createElement("span");
+          p.className = "pill " + catColor(val);
+          p.textContent = val || "--";
+          td.appendChild(p);
+        } else {
+          td.textContent = val ?? "--";
+        }
+        tr.appendChild(td);
+      });
+      tafBody.appendChild(tr);
+    });
+
+    const burnBody = $("burn-tbody");
+    burnBody.textContent = "";
+    (ap.hourly_burnoff || []).slice(0, 8).forEach((b) => {
+      const tr = document.createElement("tr");
+      [b.time_utc, (b.dew_spread_c ?? "--") + "C", b.visibility_m, b.shortwave_wm2].forEach((val) => {
+        const td = document.createElement("td");
+        td.className = "mono";
+        td.textContent = val ?? "--";
+        tr.appendChild(td);
+      });
+      burnBody.appendChild(tr);
+    });
+
+    renderVerdict(ap);
+
+    const audio = $("polly-audio");
+    if (ap.polly_url) {
+      $("polly-status").textContent = "READY";
+      $("polly-note").textContent = "Bilingual Hindi/English CAT-III advisory ready:";
+      audio.src = ap.polly_url;
+      audio.style.display = "block";
+    } else {
+      $("polly-status").textContent = "IDLE";
+      $("polly-note").textContent = "No transition audio generated for current state.";
+      audio.removeAttribute("src");
+      audio.style.display = "none";
+    }
+
+    $("a-epoch").textContent = ap.state_epoch ?? "--";
+    $("a-trans").textContent = (ap.prev_cat || "INIT") + " -> " + (ap.cat_category || "--");
+    $("a-sfn").textContent = ap.sfn_execution_arn || "None";
+
+    updateMap(ap);
+  }
+
+  function renderVerdict(ap) {
+    const v = state.selectedTier === "CAT3B_JET" ? ap.verdict_jet : ap.verdict_regional;
+    const statusEl = $("v-status");
+    if (!v) {
+      statusEl.textContent = "UNAVAILABLE";
+      statusEl.style.color = "var(--muted)";
+      $("v-advice").textContent = "No verdict data.";
+      $("v-burnoff").textContent = "Burn-off estimate: --";
+      return;
+    }
+    const label = typeof v === "string" ? v : (v.verdict || v.status || "UNKNOWN");
+    statusEl.textContent = label;
+    statusEl.style.color = verdictColor(label);
+    $("v-advice").textContent = v.cab_advice || v.advice || "Monitor runway RVR updates.";
+    $("v-burnoff").textContent = "Burn-off estimate: " + (v.burnoff_estimate || v.eta_clear || "N/A");
+  }
+
+  function renderHistory(hist) {
+    const body = $("hist-tbody");
+    body.textContent = "";
+    (hist || []).slice(0, 6).forEach((h) => {
+      const tr = document.createElement("tr");
+      [h.state_epoch, h.cat_category, h.effective_rvr_m, h.captured_iso].forEach((val) => {
+        const td = document.createElement("td");
+        td.className = "mono";
+        td.textContent = val ?? "--";
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  async function selectAirport(icao) {
+    state.selectedIcao = icao;
+    $("w-icao").value = icao;
+    renderHubStrip();
+    const ap = state.airports.find((a) => a.icao === icao);
+    if (ap) renderAirport(ap);
+    try {
+      const detail = await api("/api/airports/" + encodeURIComponent(icao));
+      state.detail = detail;
+      if (detail.airport) renderAirport(detail.airport);
+      renderHistory(detail.history);
+    } catch (e) {
+      showStatus("Detail fetch failed for " + icao + ": " + e.message, true);
+    }
+  }
+
+  async function loadHealth() {
+    try {
+      const h = await api("/api/health");
+      $("b-store").textContent = "store: " + (h.store_backend || "--");
+      $("b-region").textContent = "region: " + (h.region || "--");
+      $("b-polly").textContent = "polly: " + (h.polly_voice || "--");
+    } catch (e) {
+      showStatus("Health check failed: " + e.message, true);
+    }
+  }
+
+  async function loadAirports() {
+    const data = await api("/api/airports");
+    state.airports = data.airports || [];
+    renderHubStrip();
+    if (state.airports.length > 0) {
+      const exists = state.airports.some((a) => a.icao === state.selectedIcao);
+      await selectAirport(exists ? state.selectedIcao : state.airports[0].icao);
+    }
+  }
+
+  async function loadWatches() {
+    try {
+      const data = await api("/api/watches");
+      const list = $("watch-list");
+      list.textContent = "";
+      (data.watches || []).forEach((w) => {
+        const row = document.createElement("div");
+        row.className = "watch-item";
+        const left = document.createElement("span");
+        left.textContent = w.icao + " " + w.flight_number + " (" + w.aircraft_tier + ")";
+        const right = document.createElement("span");
+        right.className = "muted";
+        right.textContent = (w.status || "ARMED") + " | alerts: " + (w.alerts_sent ?? 0);
+        row.append(left, right);
+        list.appendChild(row);
+      });
+    } catch (e) {
+      showStatus("Failed to load watches: " + e.message, true);
+    }
+  }
+
+  $("btn-ingest").onclick = async () => {
+    $("btn-ingest").disabled = true;
+    try {
+      const res = await api("/api/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      });
+      if (res.airports) state.airports = res.airports;
+      renderHubStrip();
+      await selectAirport(state.selectedIcao);
+      showStatus("Ingested " + (res.ingested ?? 0) + " hubs; transitions: " + (res.transitions ?? 0), false);
+    } catch (e) {
+      showStatus("Ingest failed: " + e.message, true);
+    } finally {
+      $("btn-ingest").disabled = false;
+    }
+  };
+
+  $("btn-replay").onclick = async () => {
+    $("btn-replay").disabled = true;
+    try {
+      const snap = await api("/api/replay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ icao: "VIDP" })
+      });
+      const idx = state.airports.findIndex((a) => a.icao === "VIDP");
+      if (idx >= 0) state.airports[idx] = snap;
+      else state.airports.unshift(snap);
+      state.selectedIcao = "VIDP";
+      renderHubStrip();
+      renderAirport(snap);
+      showStatus("Loaded Jan 14 2024 DEL CAT-IIIB replay snapshot.", false);
+    } catch (e) {
+      showStatus("Replay failed: " + e.message, true);
+    } finally {
+      $("btn-replay").disabled = false;
+    }
+  };
+
+  $("tier-jet").onclick = () => {
+    state.selectedTier = "CAT3B_JET";
+    $("tier-jet").classList.add("active");
+    $("tier-reg").classList.remove("active");
+    const ap = state.airports.find((a) => a.icao === state.selectedIcao);
+    if (ap) renderVerdict(ap);
+  };
+
+  $("tier-reg").onclick = () => {
+    state.selectedTier = "CAT1_REGIONAL";
+    $("tier-reg").classList.add("active");
+    $("tier-jet").classList.remove("active");
+    const ap = state.airports.find((a) => a.icao === state.selectedIcao);
+    if (ap) renderVerdict(ap);
+  };
+
+  $("watch-form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const payload = {
+      icao: $("w-icao").value,
+      flight_number: $("w-flight").value.trim(),
+      aircraft_tier: $("w-tier").value,
+      passenger_contact: $("w-contact").value.trim(),
+      idempotency_key: crypto.randomUUID()
+    };
+    try {
+      await api("/api/watches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      showStatus("Armed flight watch for " + payload.flight_number + " at " + payload.icao, false);
+      await loadWatches();
+    } catch (e) {
+      if (e.status === 409) {
+        showStatus("Duplicate watch (HTTP 409): " + e.message, true);
+      } else {
+        showStatus("Watch subscription failed: " + e.message, true);
+      }
+    }
+  };
+
+  initMap();
+  loadHealth();
+  loadAirports();
+  loadWatches();
+})();
+</script>
+</body>
 </html>
