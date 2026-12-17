@@ -1,743 +1,2163 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FogGate - North India CAT-III Runway Fog Engine</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  :root {
-    --bg: #101214;
-    --card: #171a1e;
-    --border: #272b32;
-    --text: #e5e7eb;
-    --muted: #9ca3af;
-    --green: #22c55e;
-    --amber: #eab308;
-    --red: #ef4444;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    font-size: 13px;
-    line-height: 1.45;
-    padding: 12px;
-  }
-  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-  .muted { color: var(--muted); }
-  .topbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    padding: 10px 14px;
-    margin-bottom: 10px;
-  }
-  .brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-  .brand .sub { font-size: 12px; color: var(--muted); }
-  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
-  .badge {
-    font-family: var(--mono);
-    font-size: 11px;
-    padding: 2px 7px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--muted);
-  }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  button {
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 6px 12px;
-    font-size: 12px;
-    font-family: var(--sans);
-    cursor: pointer;
-  }
-  button:hover { border-color: #4b5563; }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-  button.primary { border-color: var(--green); color: var(--green); }
-  button.amber { border-color: var(--amber); color: var(--amber); }
-  .banner-replay {
-    display: none;
-    background: #1f1a10;
-    border: 1px solid var(--amber);
-    color: var(--amber);
-    padding: 8px 12px;
-    margin-bottom: 10px;
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .banner-replay.visible { display: block; }
-  .status-strip {
-    display: none;
-    padding: 7px 12px;
-    margin-bottom: 10px;
-    border: 1px solid var(--border);
-    background: var(--card);
-    font-family: var(--mono);
-    font-size: 12px;
-  }
-  .status-strip.visible { display: block; }
-  .status-strip.err { border-color: var(--red); color: var(--red); }
-  .status-strip.ok { border-color: var(--green); color: var(--green); }
-  .hub-strip {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  @media (max-width: 960px) { .hub-strip { grid-template-columns: repeat(3, 1fr); } }
-  @media (max-width: 520px) { .hub-strip { grid-template-columns: repeat(2, 1fr); } }
-  .hub-card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    padding: 8px 10px;
-    cursor: pointer;
-    text-align: left;
-  }
-  .hub-card.active { border-color: var(--text); background: #1e2228; }
-  .hub-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-  .hub-iata { font-family: var(--mono); font-weight: 700; font-size: 14px; }
-  .pill {
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    padding: 1px 6px;
-    border: 1px solid var(--border);
-    text-transform: uppercase;
-  }
-  .pill.green { color: var(--green); border-color: var(--green); }
-  .pill.amber { color: var(--amber); border-color: var(--amber); }
-  .pill.red { color: var(--red); border-color: var(--red); }
-  .hub-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
-  .main-grid {
-    display: grid;
-    grid-template-columns: 58% 42%;
-    gap: 12px;
-    align-items: start;
-  }
-  @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
-  .col { display: flex; flex-direction: column; gap: 12px; }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    padding: 12px;
-  }
-  .card-hdr {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--border);
-  }
-  .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
-  #map { height: 290px; width: 100%; background: #0b0d0f; border: 1px solid var(--border); }
-  .metar-box {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    padding: 8px 10px;
-    font-family: var(--mono);
-    font-size: 11px;
-    white-space: pre-wrap;
-    word-break: break-word;
-    margin-bottom: 8px;
-  }
-  .metar-label { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
-  .wx-metrics {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    margin-bottom: 10px;
-  }
-  .metric-box { background: var(--bg); border: 1px solid var(--border); padding: 6px 8px; }
-  .metric-k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
-  .metric-v { font-family: var(--mono); font-size: 13px; font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 10px; }
-  .split-tables { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  @media (max-width: 720px) { .split-tables { grid-template-columns: 1fr; } }
-  .tier-toggle { display: flex; gap: 6px; }
-  .tier-toggle button.active { border-color: var(--text); background: #23272e; font-weight: 600; }
-  .verdict-box {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    padding: 10px;
-    margin-top: 8px;
-  }
-  .verdict-status { font-family: var(--mono); font-size: 15px; font-weight: 700; margin-bottom: 4px; }
-  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-  .form-field label { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
-  .form-field input, .form-field select {
-    width: 100%;
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 6px 8px;
-    font-size: 12px;
-    font-family: var(--mono);
-  }
-  .watch-list { margin-top: 10px; max-height: 150px; overflow-y: auto; }
-  .watch-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 5px 0;
-    border-bottom: 1px solid var(--border);
-    font-family: var(--mono);
-    font-size: 11px;
-  }
-  audio { width: 100%; height: 34px; margin-top: 6px; }
-  .kv-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 11px; }
-  .kv-row .k { color: var(--muted); }
-  .kv-row .v { font-family: var(--mono); word-break: break-all; text-align: right; max-width: 68%; }
-</style>
-</head>
-<body>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FogGate : North India CAT-III Runway Fog &amp; Passenger Hold Decision Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <style>
+    :root {
+      --bg-canvas: #090a0c;
+      --bg-card: #121418;
+      --bg-sub: #0d0f12;
+      --bg-elevated: #181b20;
+      --border-hairline: rgba(255, 255, 255, 0.08);
+      --border-sub: rgba(255, 255, 255, 0.07);
+      --border-strong: rgba(255, 255, 255, 0.16);
 
-<header class="topbar">
-  <div class="brand">
-    <h1>FogGate</h1>
-    <span class="sub">North India CAT-III Runway Fog Engine</span>
-    <div class="badges">
-      <span class="badge" id="b-store">store: --</span>
-      <span class="badge" id="b-region">region: --</span>
-      <span class="badge" id="b-polly">polly: --</span>
-    </div>
-  </div>
-  <div class="actions">
-    <button id="btn-ingest" class="primary">Refresh Live Feeds</button>
-    <button id="btn-replay" class="amber">Replay Jan 14 2024 DEL Blackout</button>
-  </div>
-</header>
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
 
-<div id="replay-banner" class="banner-replay">
-  HISTORICAL REPLAY: Modeled on Jan 14, 2024 Delhi IGI CAT-IIIB Fog Event
-</div>
+      --btn-primary-bg: #f8fafc;
+      --btn-primary-fg: #090a0c;
 
-<div id="status-strip" class="status-strip"></div>
+      --emerald: #22c55e;
+      --emerald-bg: rgba(34, 197, 94, 0.12);
+      --emerald-border: rgba(34, 197, 94, 0.32);
 
-<section class="hub-strip" id="hub-strip"></section>
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.12);
+      --amber-border: rgba(245, 158, 11, 0.34);
 
-<main class="main-grid">
-  <div class="col">
-    <section class="card">
-      <div class="card-hdr">
-        <span class="card-title" id="map-title">Airfield &amp; ADS-B Sector</span>
-        <span class="badge" id="opensky-badge">OPENSKY: --</span>
-      </div>
-      <div id="map"></div>
-    </section>
+      --crimson: #ef4444;
+      --crimson-bg: rgba(239, 68, 68, 0.12);
+      --crimson-border: rgba(239, 68, 68, 0.34);
 
-    <section class="card">
-      <div class="card-hdr">
-        <span class="card-title">METAR / TAF Telemetry</span>
-        <span class="badge" id="metar-time">--</span>
-      </div>
-      <div class="wx-metrics">
-        <div class="metric-box"><div class="metric-k">Effective RVR</div><div class="metric-v" id="m-rvr">--</div></div>
-        <div class="metric-box"><div class="metric-k">Prevailing Vis</div><div class="metric-v" id="m-vis">--</div></div>
-        <div class="metric-box"><div class="metric-k">Temp / Dew</div><div class="metric-v" id="m-temp">--</div></div>
-        <div class="metric-box"><div class="metric-k">Wind / QNH</div><div class="metric-v" id="m-wind">--</div></div>
-      </div>
-      <div class="metar-label">Raw ICAO METAR</div>
-      <div class="metar-box" id="raw-metar">--</div>
-      <div class="metar-label">Raw 24h TAF</div>
-      <div class="metar-box" id="raw-taf">--</div>
-    </section>
+      --neutral-bg: rgba(255, 255, 255, 0.05);
+      --neutral-border: rgba(255, 255, 255, 0.12);
 
-    <section class="card">
-      <div class="card-hdr">
-        <span class="card-title">TAF Forecast Windows &amp; Solar Burn-Off</span>
-      </div>
-      <div class="split-tables">
-        <div>
-          <div class="metar-label">Chronological TAF Windows</div>
-          <table>
-            <thead><tr><th>Window UTC</th><th>Kind</th><th>Vis (m)</th><th>CAT</th></tr></thead>
-            <tbody id="taf-tbody"></tbody>
-          </table>
-        </div>
-        <div>
-          <div class="metar-label">Hourly Dew-Spread &amp; Burn-Off</div>
-          <table>
-            <thead><tr><th>Time UTC</th><th>Spread</th><th>Vis (m)</th><th>Solar W/m2</th></tr></thead>
-            <tbody id="burn-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </div>
-
-  <div class="col">
-    <section class="card">
-      <div class="card-hdr">
-        <span class="card-title">Passenger Departure Verdict</span>
-        <div class="tier-toggle">
-          <button id="tier-jet" class="active">CAT3B_JET</button>
-          <button id="tier-reg">CAT1_REGIONAL</button>
-        </div>
-      </div>
-      <div class="verdict-box">
-        <div class="verdict-status" id="v-status">--</div>
-        <div id="v-advice" style="margin-bottom:6px;">--</div>
-        <div class="muted mono" style="font-size:11px;" id="v-burnoff">Burn-off estimate: --</div>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-hdr">
-        <span class="card-title">Bilingual Briefing (Polly Aditi)</span>
-        <span class="badge" id="polly-status">IDLE</span>
-      </div>
-      <div class="muted" id="polly-note" style="font-size:12px;">No transition audio generated for current state.</div>
-      <audio id="polly-audio" controls style="display:none;"></audio>
-    </section>
-
-    <section class="card">
-      <div class="card-hdr">
-        <span class="card-title">Passenger Flight Watch Subscription</span>
-      </div>
-      <form id="watch-form">
-        <div class="form-grid">
-          <div class="form-field">
-            <label for="w-icao">Airport ICAO</label>
-            <select id="w-icao">
-              <option value="VIDP">VIDP (DEL)</option>
-              <option value="VICG">VICG (IXC)</option>
-              <option value="VIAR">VIAR (ATQ)</option>
-              <option value="VILK">VILK (LKO)</option>
-              <option value="VIJP">VIJP (JAI)</option>
-              <option value="VISR">VISR (SXR)</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="w-flight">Flight Number</label>
-            <input id="w-flight" type="text" value="6E-204" required>
-          </div>
-          <div class="form-field">
-            <label for="w-tier">Aircraft Tier</label>
-            <select id="w-tier">
-              <option value="CAT3B_JET">CAT3B_JET</option>
-              <option value="CAT1_REGIONAL">CAT1_REGIONAL</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="w-contact">Passenger Contact</label>
-            <input id="w-contact" type="text" value="traveler@example.com" required>
-          </div>
-        </div>
-        <button type="submit" class="primary" style="width:100%;">Arm Flight Watch</button>
-      </form>
-      <div class="watch-list" id="watch-list"></div>
-    </section>
-
-    <section class="card">
-      <div class="card-hdr">
-        <span class="card-title">AWS Pipeline &amp; Audit Trace</span>
-      </div>
-      <div class="kv-row"><span class="k">State Epoch</span><span class="v" id="a-epoch">--</span></div>
-      <div class="kv-row"><span class="k">Transition</span><span class="v" id="a-trans">--</span></div>
-      <div class="kv-row"><span class="k">SFN Execution ARN</span><span class="v" id="a-sfn">--</span></div>
-      <div class="metar-label" style="margin-top:8px;">Recent DynamoDB Delta History</div>
-      <table>
-        <thead><tr><th>Epoch</th><th>CAT</th><th>RVR (m)</th><th>Captured</th></tr></thead>
-        <tbody id="hist-tbody"></tbody>
-      </table>
-    </section>
-  </div>
-</main>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-(function () {
-  "use strict";
-
-  const state = {
-    airports: [],
-    selectedIcao: "VIDP",
-    selectedTier: "CAT3B_JET",
-    detail: null,
-    map: null,
-    visCircle: null,
-    aircraftLayer: null
-  };
-
-  const $ = (id) => document.getElementById(id);
-
-  function catColor(cat) {
-    if (!cat) return "green";
-    const c = cat.toUpperCase();
-    if (c.includes("IIIB") || c.includes("BELOW")) return "red";
-    if (c.includes("II") || c.includes("IIIA")) return "amber";
-    return "green";
-  }
-
-  function verdictColor(v) {
-    if (!v) return "var(--text)";
-    const s = v.toUpperCase();
-    if (s.includes("HIGH_DIVERSION")) return "var(--red)";
-    if (s.includes("HOLD")) return "var(--amber)";
-    return "var(--green)";
-  }
-
-  function showStatus(msg, isError) {
-    const el = $("status-strip");
-    el.textContent = msg;
-    el.className = "status-strip visible " + (isError ? "err" : "ok");
-  }
-
-  async function api(url, opts) {
-    const res = await fetch(url, opts);
-    let data = {};
-    try { data = await res.json(); } catch (_) {}
-    if (!res.ok) {
-      const err = new Error(data.detail || data.message || ("HTTP " + res.status));
-      err.status = res.status;
-      throw err;
-    }
-    return data;
-  }
-
-  function initMap() {
-    state.map = L.map("map", { zoomControl: true }).setView([28.5562, 77.1000], 10);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
-      maxZoom: 18
-    }).addTo(state.map);
-    state.aircraftLayer = L.layerGroup().addTo(state.map);
-  }
-
-  function updateMap(ap) {
-    if (!state.map || !ap) return;
-    const lat = Number(ap.lat) || 28.5562;
-    const lon = Number(ap.lon) || 77.1000;
-    state.map.setView([lat, lon], 10);
-
-    if (state.visCircle) state.map.removeLayer(state.visCircle);
-    const colorMap = { green: "#22c55e", amber: "#eab308", red: "#ef4444" };
-    const col = colorMap[catColor(ap.cat_category)];
-    const rvr = Math.max(Number(ap.effective_rvr_m) || 500, 150);
-
-    state.visCircle = L.circle([lat, lon], {
-      radius: rvr * 2,
-      color: col,
-      fillColor: col,
-      fillOpacity: 0.12,
-      weight: 1.5
-    }).addTo(state.map);
-
-    state.aircraftLayer.clearLayers();
-    const osky = ap.opensky || {};
-    $("opensky-badge").textContent = "OPENSKY: " + (osky.status || "N/A") +
-      " | AC: " + (osky.total_aircraft ?? 0) +
-      " | LOW: " + (osky.low_altitude_count ?? 0);
-
-    (osky.sample_aircraft || []).forEach((ac) => {
-      if (ac.lat == null || ac.lon == null) return;
-      const m = L.circleMarker([ac.lat, ac.lon], {
-        radius: 4,
-        color: "#e5e7eb",
-        fillColor: ac.on_ground ? "#9ca3af" : "#22c55e",
-        fillOpacity: 0.9,
-        weight: 1
-      });
-      const tip = (ac.callsign || "UNKNOWN") + " | alt: " + (ac.alt_m ?? "--") + "m | vel: " + (ac.vel_ms ?? "--") + "m/s";
-      m.bindTooltip(tip);
-      m.addTo(state.aircraftLayer);
-    });
-  }
-
-  function renderHubStrip() {
-    const strip = $("hub-strip");
-    strip.textContent = "";
-    state.airports.forEach((ap) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "hub-card" + (ap.icao === state.selectedIcao ? " active" : "");
-      btn.onclick = () => selectAirport(ap.icao);
-
-      const top = document.createElement("div");
-      top.className = "hub-top";
-      const iata = document.createElement("span");
-      iata.className = "hub-iata";
-      iata.textContent = ap.iata + "/" + ap.icao;
-      const pill = document.createElement("span");
-      pill.className = "pill " + catColor(ap.cat_category);
-      pill.textContent = ap.cat_category || "UNKNOWN";
-      top.append(iata, pill);
-
-      const meta = document.createElement("div");
-      meta.className = "hub-meta";
-      const city = document.createElement("span");
-      city.textContent = ap.city || ap.name || "";
-      const rvr = document.createElement("span");
-      rvr.className = "mono";
-      rvr.textContent = (ap.effective_rvr_m ?? "--") + " m";
-      meta.append(city, rvr);
-
-      btn.append(top, meta);
-      strip.appendChild(btn);
-    });
-  }
-
-  function renderAirport(ap) {
-    if (!ap) return;
-    $("replay-banner").className = "banner-replay" + (ap.is_replay ? " visible" : "");
-    $("map-title").textContent = ap.iata + " (" + ap.icao + ") - " + (ap.name || "");
-    $("metar-time").textContent = ap.captured_iso || "--";
-
-    $("m-rvr").textContent = (ap.effective_rvr_m ?? "--") + " m";
-    $("m-vis").textContent = (ap.prevailing_vis_m ?? "--") + " m";
-    $("m-temp").textContent = (ap.temp_c ?? "--") + "C / " + (ap.dew_c ?? "--") + "C";
-    $("m-wind").textContent = (ap.wind_kt ?? "--") + "kt / " + (ap.qnh_hpa ?? "--");
-    $("raw-metar").textContent = ap.raw_metar || "N/A";
-    $("raw-taf").textContent = ap.raw_taf || "N/A";
-
-    const tafBody = $("taf-tbody");
-    tafBody.textContent = "";
-    (ap.taf_windows || []).forEach((w) => {
-      const tr = document.createElement("tr");
-      [w.window_utc, w.kind, w.vis_m, w.cat_category].forEach((val, idx) => {
-        const td = document.createElement("td");
-        td.className = "mono";
-        if (idx === 3) {
-          const p = document.createElement("span");
-          p.className = "pill " + catColor(val);
-          p.textContent = val || "--";
-          td.appendChild(p);
-        } else {
-          td.textContent = val ?? "--";
-        }
-        tr.appendChild(td);
-      });
-      tafBody.appendChild(tr);
-    });
-
-    const burnBody = $("burn-tbody");
-    burnBody.textContent = "";
-    (ap.hourly_burnoff || []).slice(0, 8).forEach((b) => {
-      const tr = document.createElement("tr");
-      [b.time_utc, (b.dew_spread_c ?? "--") + "C", b.visibility_m, b.shortwave_wm2].forEach((val) => {
-        const td = document.createElement("td");
-        td.className = "mono";
-        td.textContent = val ?? "--";
-        tr.appendChild(td);
-      });
-      burnBody.appendChild(tr);
-    });
-
-    renderVerdict(ap);
-
-    const audio = $("polly-audio");
-    if (ap.polly_url) {
-      $("polly-status").textContent = "READY";
-      $("polly-note").textContent = "Bilingual Hindi/English CAT-III advisory ready:";
-      audio.src = ap.polly_url;
-      audio.style.display = "block";
-    } else {
-      $("polly-status").textContent = "IDLE";
-      $("polly-note").textContent = "No transition audio generated for current state.";
-      audio.removeAttribute("src");
-      audio.style.display = "none";
+      --radius-card: 14px;
+      --radius-sub: 10px;
+      --transition: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
-    $("a-epoch").textContent = ap.state_epoch ?? "--";
-    $("a-trans").textContent = (ap.prev_cat || "INIT") + " -> " + (ap.cat_category || "--");
-    $("a-sfn").textContent = ap.sfn_execution_arn || "None";
-
-    updateMap(ap);
-  }
-
-  function renderVerdict(ap) {
-    const v = state.selectedTier === "CAT3B_JET" ? ap.verdict_jet : ap.verdict_regional;
-    const statusEl = $("v-status");
-    if (!v) {
-      statusEl.textContent = "UNAVAILABLE";
-      statusEl.style.color = "var(--muted)";
-      $("v-advice").textContent = "No verdict data.";
-      $("v-burnoff").textContent = "Burn-off estimate: --";
-      return;
+    *, *::before, *::after {
+      box-sizing: border-box;
     }
-    const label = typeof v === "string" ? v : (v.verdict || v.status || "UNKNOWN");
-    statusEl.textContent = label;
-    statusEl.style.color = verdictColor(label);
-    $("v-advice").textContent = v.cab_advice || v.advice || "Monitor runway RVR updates.";
-    $("v-burnoff").textContent = "Burn-off estimate: " + (v.burnoff_estimate || v.eta_clear || "N/A");
-  }
 
-  function renderHistory(hist) {
-    const body = $("hist-tbody");
-    body.textContent = "";
-    (hist || []).slice(0, 6).forEach((h) => {
-      const tr = document.createElement("tr");
-      [h.state_epoch, h.cat_category, h.effective_rvr_m, h.captured_iso].forEach((val) => {
-        const td = document.createElement("td");
-        td.className = "mono";
-        td.textContent = val ?? "--";
-        tr.appendChild(td);
-      });
-      body.appendChild(tr);
-    });
-  }
-
-  async function selectAirport(icao) {
-    state.selectedIcao = icao;
-    $("w-icao").value = icao;
-    renderHubStrip();
-    const ap = state.airports.find((a) => a.icao === icao);
-    if (ap) renderAirport(ap);
-    try {
-      const detail = await api("/api/airports/" + encodeURIComponent(icao));
-      state.detail = detail;
-      if (detail.airport) renderAirport(detail.airport);
-      renderHistory(detail.history);
-    } catch (e) {
-      showStatus("Detail fetch failed for " + icao + ": " + e.message, true);
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
-  }
 
-  async function loadHealth() {
-    try {
-      const h = await api("/api/health");
-      $("b-store").textContent = "store: " + (h.store_backend || "--");
-      $("b-region").textContent = "region: " + (h.region || "--");
-      $("b-polly").textContent = "polly: " + (h.polly_voice || "--");
-    } catch (e) {
-      showStatus("Health check failed: " + e.message, true);
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     }
-  }
 
-  async function loadAirports() {
-    const data = await api("/api/airports");
-    state.airports = data.airports || [];
-    renderHubStrip();
-    if (state.airports.length > 0) {
-      const exists = state.airports.some((a) => a.icao === state.selectedIcao);
-      await selectAirport(exists ? state.selectedIcao : state.airports[0].icao);
+    .tnum {
+      font-variant-numeric: tabular-nums;
     }
-  }
 
-  async function loadWatches() {
-    try {
-      const data = await api("/api/watches");
-      const list = $("watch-list");
-      list.textContent = "";
-      (data.watches || []).forEach((w) => {
-        const row = document.createElement("div");
-        row.className = "watch-item";
-        const left = document.createElement("span");
-        left.textContent = w.icao + " " + w.flight_number + " (" + w.aircraft_tier + ")";
-        const right = document.createElement("span");
-        right.className = "muted";
-        right.textContent = (w.status || "ARMED") + " | alerts: " + (w.alerts_sent ?? 0);
-        row.append(left, right);
-        list.appendChild(row);
-      });
-    } catch (e) {
-      showStatus("Failed to load watches: " + e.message, true);
+    .app-shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
-  }
 
-  $("btn-ingest").onclick = async () => {
-    $("btn-ingest").disabled = true;
-    try {
-      const res = await api("/api/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({})
-      });
-      if (res.airports) state.airports = res.airports;
-      renderHubStrip();
-      await selectAirport(state.selectedIcao);
-      showStatus("Ingested " + (res.ingested ?? 0) + " hubs; transitions: " + (res.transitions ?? 0), false);
-    } catch (e) {
-      showStatus("Ingest failed: " + e.message, true);
-    } finally {
-      $("btn-ingest").disabled = false;
+    /* Header */
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      flex-wrap: wrap;
     }
-  };
 
-  $("btn-replay").onclick = async () => {
-    $("btn-replay").disabled = true;
-    try {
-      const snap = await api("/api/replay", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ icao: "VIDP" })
-      });
-      const idx = state.airports.findIndex((a) => a.icao === "VIDP");
-      if (idx >= 0) state.airports[idx] = snap;
-      else state.airports.unshift(snap);
-      state.selectedIcao = "VIDP";
-      renderHubStrip();
-      renderAirport(snap);
-      showStatus("Loaded Jan 14 2024 DEL CAT-IIIB replay snapshot.", false);
-    } catch (e) {
-      showStatus("Replay failed: " + e.message, true);
-    } finally {
-      $("btn-replay").disabled = false;
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
     }
-  };
 
-  $("tier-jet").onclick = () => {
-    state.selectedTier = "CAT3B_JET";
-    $("tier-jet").classList.add("active");
-    $("tier-reg").classList.remove("active");
-    const ap = state.airports.find((a) => a.icao === state.selectedIcao);
-    if (ap) renderVerdict(ap);
-  };
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
 
-  $("tier-reg").onclick = () => {
-    state.selectedTier = "CAT1_REGIONAL";
-    $("tier-reg").classList.add("active");
-    $("tier-jet").classList.remove("active");
-    const ap = state.airports.find((a) => a.icao === state.selectedIcao);
-    if (ap) renderVerdict(ap);
-  };
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--bg-sub);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.02em;
+    }
 
-  $("watch-form").onsubmit = async (ev) => {
-    ev.preventDefault();
-    const payload = {
-      icao: $("w-icao").value,
-      flight_number: $("w-flight").value.trim(),
-      aircraft_tier: $("w-tier").value,
-      passenger_contact: $("w-contact").value.trim(),
-      idempotency_key: crypto.randomUUID()
-    };
-    try {
-      await api("/api/watches", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      showStatus("Armed flight watch for " + payload.flight_number + " at " + payload.icao, false);
-      await loadWatches();
-    } catch (e) {
-      if (e.status === 409) {
-        showStatus("Duplicate watch (HTTP 409): " + e.message, true);
-      } else {
-        showStatus("Watch subscription failed: " + e.message, true);
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding-left: 12px;
+      border-left: 1px solid var(--border-hairline);
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .telemetry-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+      flex-shrink: 0;
+    }
+
+    .status-dot.warn {
+      background: var(--amber);
+    }
+
+    .status-dot.err {
+      background: var(--crimson);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-fg);
+      border: 1px solid var(--btn-primary-bg);
+      border-radius: var(--radius-sub);
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #e2e8f0;
+      border-color: #e2e8f0;
+    }
+
+    .btn-replay {
+      background: var(--bg-elevated);
+      color: var(--amber);
+      border: 1px solid var(--amber-border);
+      border-radius: var(--radius-sub);
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .btn-replay:hover:not(:disabled) {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: var(--amber);
+    }
+
+    /* Banners & Toasts */
+    .replay-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sub);
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .replay-banner.visible {
+      display: flex;
+    }
+
+    .toast-strip {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sub);
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .toast-strip.visible {
+      display: flex;
+    }
+
+    .toast-strip.error {
+      background: var(--crimson-bg);
+      border-color: var(--crimson-border);
+      color: #fecaca;
+    }
+
+    .toast-strip.success {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+      color: #bbf7d0;
+    }
+
+    .toast-dismiss {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .toast-dismiss:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Hub Switcher Strip */
+    .hub-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .hub-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      color: inherit;
+    }
+
+    .hub-card:hover {
+      background: var(--bg-elevated);
+      border-color: var(--border-strong);
+    }
+
+    .hub-card.active {
+      background: #161920;
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .hub-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hub-iata {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .hub-icao {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .hub-city {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hub-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .hub-vis {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Semantic Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      border: 1px solid var(--neutral-border);
+      background: var(--neutral-bg);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .pill-emerald {
+      background: var(--emerald-bg);
+      border-color: var(--emerald-border);
+      color: var(--emerald);
+    }
+
+    .pill-amber {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber);
+    }
+
+    .pill-crimson {
+      background: var(--crimson-bg);
+      border-color: var(--crimson-border);
+      color: var(--crimson);
+    }
+
+    /* Hero Passenger Decision Card */
+    .hero-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 22px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .hero-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .hero-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hero-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hero-kicker {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .hero-airport-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+      color: var(--text-primary);
+    }
+
+    .hero-metrics-row {
+      display: flex;
+      align-items: baseline;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+    }
+
+    .rvr-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .rvr-value {
+      font-size: 40px;
+      line-height: 1.05;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+    }
+
+    .sub-metrics {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .sub-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sub-metric-val {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .tier-toggle {
+      display: inline-flex;
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+      padding: 3px;
+      gap: 4px;
+      align-self: flex-start;
+    }
+
+    .tier-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+    }
+
+    .tier-btn.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+    }
+
+    .verdict-box {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .verdict-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .verdict-badge {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+
+    .burnoff-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .cab-advice {
+      font-size: 13px;
+      color: var(--text-primary);
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    /* Hero Right: Chart & Polly */
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .chart-panel {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-head-inline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .panel-title-sm {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .panel-meta-sm {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .svg-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .polly-panel {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .polly-audio {
+      width: 100%;
+      height: 36px;
+      border-radius: 8px;
+      outline: none;
+    }
+
+    .polly-caption {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    /* 2-Column Workspace Grid */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 58fr 42fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-card);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Map */
+    .map-container {
+      position: relative;
+      height: 360px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-sub);
+      background: #08090b;
+    }
+
+    #radar-map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .map-hud {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 500;
+      background: rgba(9, 10, 12, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .map-hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .map-hud-val {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* TAF Timeline */
+    .taf-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .taf-block {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .taf-window {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .taf-kind {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .taf-vis-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .taf-vis {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Raw ICAO Dispatch */
+    .raw-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .raw-item {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .raw-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .raw-code {
+      font-size: 12px;
+      color: var(--text-primary);
+      word-break: break-word;
+      white-space: pre-wrap;
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    /* Form */
+    .watch-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .input, .select {
+      width: 100%;
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+      padding: 9px 11px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--border-strong);
+    }
+
+    .btn-full {
+      width: 100%;
+      padding: 10px 14px;
+    }
+
+    .watches-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .watch-row {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .watch-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .watch-flight {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .watch-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* AWS Pipeline & Audit Trace */
+    .pipeline-steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .pipeline-pill {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: 8px;
+      padding: 8px 8px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .pipeline-step-num {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .audit-meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .audit-stat {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sub);
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .audit-stat-val {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-all;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .history-row {
+      background: var(--bg-sub);
+      border: 1px solid var(--border-sub);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .history-time {
+      color: var(--text-secondary);
+      font-size: 11px;
+    }
+
+    .empty-state {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 10px 0;
+    }
+
+    /* Leaflet dark overrides */
+    .leaflet-container {
+      background: #08090b;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .leaflet-tooltip {
+      background: rgba(9, 10, 12, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f3f4f6;
+      border-radius: 6px;
+      font-size: 11px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (max-width: 1100px) {
+      .hub-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .hero-card {
+        grid-template-columns: 1fr;
       }
     }
-  };
 
-  initMap();
-  loadHealth();
-  loadAirports();
-  loadWatches();
-})();
-</script>
+    @media (max-width: 1024px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app-shell {
+        padding: 14px;
+      }
+      .hub-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .form-grid, .pipeline-steps, .audit-meta-grid {
+        grid-template-columns: 1fr;
+      }
+      .rvr-value {
+        font-size: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header Bar -->
+    <header class="header-bar">
+      <div class="brand-group">
+        <div class="brand-mark">
+          <div class="brand-icon">FG</div>
+          <h1 class="brand-title">FogGate</h1>
+        </div>
+        <span class="brand-subtitle">North India CAT-III Fog Operations</span>
+        <div class="telemetry-strip" id="telemetry-strip">
+          <span class="telemetry-chip"><span class="status-dot" id="dot-ddb"></span>DynamoDB</span>
+          <span class="telemetry-chip"><span class="status-dot" id="dot-region"></span>ap-southeast-2</span>
+          <span class="telemetry-chip"><span class="status-dot" id="dot-polly"></span>Aditi Polly</span>
+          <span class="telemetry-chip"><span class="status-dot" id="dot-sched"></span>15m Schedule</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-replay" id="btn-replay">Replay Jan 14 2024 DEL Blackout</button>
+        <button type="button" class="btn-primary" id="btn-refresh">Refresh Live Feeds</button>
+      </div>
+    </header>
+
+    <!-- Historical Replay Banner -->
+    <div class="replay-banner" id="replay-banner">
+      <span>HISTORICAL REPLAY: Modeled on Jan 14, 2024 Delhi IGI CAT-IIIB Ground-Stop Event</span>
+      <span class="mono" id="replay-arn-badge">REPLAY SNAPSHOT</span>
+    </div>
+
+    <!-- Status Toast / Error Strip -->
+    <div class="toast-strip" id="toast-strip" role="status" aria-live="polite">
+      <span id="toast-message"></span>
+      <button type="button" class="toast-dismiss" id="toast-dismiss">Dismiss</button>
+    </div>
+
+    <!-- Hub Switcher Strip -->
+    <section class="hub-strip" id="hub-strip" aria-label="North India Airport Hubs"></section>
+
+    <!-- Hero Passenger Decision Card -->
+    <section class="hero-card" aria-label="Passenger Hold Decision Engine">
+      <div class="hero-left">
+        <div class="hero-header">
+          <div class="hero-title-group">
+            <span class="hero-kicker" id="hero-kicker">VIDP : INDIRA GANDHI INTL</span>
+            <h2 class="hero-airport-title" id="hero-title">New Delhi (DEL)</h2>
+          </div>
+          <span class="pill" id="hero-cat-pill">CAT_I</span>
+        </div>
+
+        <div class="hero-metrics-row">
+          <div class="rvr-block">
+            <span class="metric-label">Runway Visibility (RVR)</span>
+            <span class="rvr-value mono tnum" id="hero-rvr">-- m</span>
+          </div>
+          <div class="sub-metrics">
+            <div class="sub-metric">
+              <span class="metric-label">Dew-Point Spread</span>
+              <span class="sub-metric-val mono tnum" id="hero-spread">-- C</span>
+            </div>
+            <div class="sub-metric">
+              <span class="metric-label">Surface Wind</span>
+              <span class="sub-metric-val mono tnum" id="hero-wind">-- kt</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tier-toggle" role="tablist" aria-label="Aircraft Capability Tier">
+          <button type="button" class="tier-btn active" id="tier-jet" data-tier="CAT_IIIB_JET">CAT-IIIB Jet</button>
+          <button type="button" class="tier-btn" id="tier-atr" data-tier="REGIONAL_ATR">Regional ATR-72</button>
+        </div>
+
+        <div class="verdict-box">
+          <div class="verdict-top">
+            <span class="pill verdict-badge" id="verdict-badge">ON TIME</span>
+            <span class="burnoff-label tnum" id="burnoff-label">Est. Burn-Off: --</span>
+          </div>
+          <p class="cab-advice" id="cab-advice">Loading passenger hold advisory...</p>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="chart-panel">
+          <div class="panel-head-inline">
+            <h3 class="panel-title-sm">12-Hour Visibility &amp; Solar Burn-Off</h3>
+            <span class="panel-meta-sm mono tnum" id="chart-max-label">Peak: -- m | CAT-I Min: 550 m</span>
+          </div>
+          <div class="svg-wrap" id="svg-chart-wrap"></div>
+        </div>
+
+        <div class="polly-panel">
+          <div class="panel-head-inline">
+            <h3 class="panel-title-sm">Bilingual Voice Briefing (Polly Aditi)</h3>
+            <span class="panel-meta-sm mono" id="polly-status-tag">STANDBY</span>
+          </div>
+          <div id="polly-body">
+            <p class="polly-caption">Station has not transitioned into a fog alert state yet.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2-Column Workspace Grid -->
+    <div class="workspace-grid">
+      <!-- Left Column (58%) -->
+      <div class="col-stack">
+        <!-- Live Radar & Visibility Zone Map -->
+        <section class="card">
+          <div class="card-header">
+            <h3 class="card-title">Live Radar &amp; Visibility Zone Map</h3>
+            <span class="card-subtitle mono tnum" id="map-coords-label">-- , --</span>
+          </div>
+          <div class="map-container">
+            <div id="radar-map"></div>
+            <div class="map-hud" id="map-hud">
+              <div class="map-hud-row">
+                <span>OpenSky:</span>
+                <span class="map-hud-val mono" id="hud-opensky-status">--</span>
+              </div>
+              <div class="map-hud-row">
+                <span>Total Aircraft:</span>
+                <span class="map-hud-val mono tnum" id="hud-total-ac">0</span>
+              </div>
+              <div class="map-hud-row">
+                <span>Low-Alt (&lt;1500m):</span>
+                <span class="map-hud-val mono tnum" id="hud-low-ac">0</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 24-Hour ICAO TAF Forecast Timeline -->
+        <section class="card">
+          <div class="card-header">
+            <h3 class="card-title">24-Hour ICAO TAF Forecast Timeline</h3>
+            <span class="card-subtitle">BECMG / TEMPO Intervals</span>
+          </div>
+          <div class="taf-grid" id="taf-grid">
+            <div class="empty-state">No TAF forecast blocks available.</div>
+          </div>
+        </section>
+
+        <!-- Raw ICAO Dispatch Block -->
+        <section class="card">
+          <div class="card-header">
+            <h3 class="card-title">Raw ICAO Dispatch Block</h3>
+            <span class="card-subtitle mono" id="raw-captured-iso">--</span>
+          </div>
+          <div class="raw-block">
+            <div class="raw-item">
+              <span class="raw-label">METAR</span>
+              <pre class="raw-code mono" id="raw-metar">--</pre>
+            </div>
+            <div class="raw-item">
+              <span class="raw-label">TAF</span>
+              <pre class="raw-code mono" id="raw-taf">--</pre>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column (42%) -->
+      <div class="col-stack">
+        <!-- Arm Flight Watch Card -->
+        <section class="card">
+          <div class="card-header">
+            <h3 class="card-title">Arm Flight Watch</h3>
+            <span class="card-subtitle">Idempotent Transition Alerts</span>
+          </div>
+          <form class="watch-form" id="watch-form">
+            <div class="form-grid">
+              <div class="field">
+                <label class="field-label" for="watch-icao">Airport Hub</label>
+                <select class="select mono" id="watch-icao" name="icao">
+                  <option value="VIDP">DEL (VIDP)</option>
+                  <option value="VICG">IXC (VICG)</option>
+                  <option value="VIAR">ATQ (VIAR)</option>
+                  <option value="VILK">LKO (VILK)</option>
+                  <option value="VIJP">JAI (VIJP)</option>
+                  <option value="VISR">SXR (VISR)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="watch-flight">Flight Number</label>
+                <input class="input mono" id="watch-flight" name="flight_number" type="text" value="6E-204" required>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label class="field-label" for="watch-tier">Aircraft Tier</label>
+                <select class="select" id="watch-tier" name="aircraft_tier">
+                  <option value="CAT_IIIB_JET">CAT-IIIB Jet</option>
+                  <option value="REGIONAL_ATR">Regional ATR-72</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="watch-contact">Passenger Contact</label>
+                <input class="input" id="watch-contact" name="passenger_contact" type="text" value="traveler@example.com" required>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary btn-full" id="btn-arm-watch">Arm Flight Watch</button>
+          </form>
+
+          <div class="panel-head-inline" style="margin-top: 6px;">
+            <span class="panel-title-sm">Active Flight Watches</span>
+            <span class="panel-meta-sm mono tnum" id="watches-count">0 watches</span>
+          </div>
+          <div class="watches-list" id="watches-list">
+            <div class="empty-state">No active flight watches armed.</div>
+          </div>
+        </section>
+
+        <!-- AWS Pipeline & Audit Trace Card -->
+        <section class="card">
+          <div class="card-header">
+            <h3 class="card-title">AWS Pipeline &amp; Audit Trace</h3>
+            <span class="card-subtitle mono" id="sfn-status-label">READY</span>
+          </div>
+
+          <div class="pipeline-steps">
+            <div class="pipeline-pill">
+              <span class="pipeline-step-num">01</span>
+              <span>EventBridge 15m</span>
+            </div>
+            <div class="pipeline-pill">
+              <span class="pipeline-step-num">02</span>
+              <span>SQS</span>
+            </div>
+            <div class="pipeline-pill">
+              <span class="pipeline-step-num">03</span>
+              <span>DynamoDB Epoch</span>
+            </div>
+            <div class="pipeline-pill">
+              <span class="pipeline-step-num">04</span>
+              <span>Step Functions -&gt; Polly S3</span>
+            </div>
+          </div>
+
+          <div class="audit-meta-grid">
+            <div class="audit-stat">
+              <span class="metric-label">State Epoch</span>
+              <span class="audit-stat-val mono tnum" id="audit-epoch">--</span>
+            </div>
+            <div class="audit-stat">
+              <span class="metric-label">CAT Transition</span>
+              <span class="audit-stat-val mono" id="audit-transition">--</span>
+            </div>
+          </div>
+
+          <div class="audit-stat">
+            <span class="metric-label">Step Functions Execution ARN</span>
+            <span class="audit-stat-val mono" id="audit-sfn-arn">None triggered for current epoch</span>
+          </div>
+
+          <div class="panel-head-inline">
+            <span class="panel-title-sm">Chronological Delta History</span>
+            <span class="panel-meta-sm mono tnum" id="history-count">0 entries</span>
+          </div>
+          <div class="history-list" id="history-list">
+            <div class="empty-state">No historical state deltas recorded yet.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const HUB_FALLBACKS = [
+        { icao: 'VIDP', iata: 'DEL', city: 'New Delhi', name: 'Indira Gandhi Intl', lat: 28.5562, lon: 77.1000 },
+        { icao: 'VICG', iata: 'IXC', city: 'Chandigarh', name: 'Shaheed Bhagat Singh Intl', lat: 30.6735, lon: 76.7885 },
+        { icao: 'VIAR', iata: 'ATQ', city: 'Amritsar', name: 'Sri Guru Ram Dass Jee Intl', lat: 31.7096, lon: 74.7973 },
+        { icao: 'VILK', iata: 'LKO', city: 'Lucknow', name: 'Chaudhary Charan Singh Intl', lat: 26.7606, lon: 80.8893 },
+        { icao: 'VIJP', iata: 'JAI', city: 'Jaipur', name: 'Jaipur Intl', lat: 26.8242, lon: 75.8122 },
+        { icao: 'VISR', iata: 'SXR', city: 'Srinagar', name: 'Sheikh ul-Alam Intl', lat: 33.9871, lon: 74.7742 }
+      ];
+
+      const state = {
+        airports: [],
+        selectedIcao: 'VIDP',
+        selectedDetail: null,
+        selectedTier: 'CAT_IIIB_JET',
+        watches: [],
+        isReplay: false,
+        map: null,
+        tileLayer: null,
+        visCircle: null,
+        hubMarker: null,
+        aircraftLayer: null
+      };
+
+      // DOM helpers
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(msg, type) {
+        const strip = $('toast-strip');
+        const msgEl = $('toast-message');
+        strip.className = 'toast-strip visible' + (type ? ' ' + type : '');
+        msgEl.textContent = msg;
+      }
+
+      function hideToast() {
+        $('toast-strip').className = 'toast-strip';
+      }
+
+      function getPillTone(code) {
+        const val = String(code || '').toUpperCase();
+        if (val.includes('IIIB') || val.includes('BELOW') || val.includes('HIGH_DIVERSION')) {
+          return 'pill-crimson';
+        }
+        if (val.includes('CAT_II') || val.includes('IIIA') || val.includes('HOLD_CAB')) {
+          return 'pill-amber';
+        }
+        if (val.includes('NORMAL') || val.includes('CAT_I') || val.includes('ON_TIME') || val.includes('ARMED') || val.includes('SUCCEEDED')) {
+          return 'pill-emerald';
+        }
+        if (val.includes('ALERTED')) {
+          return 'pill-amber';
+        }
+        return '';
+      }
+
+      function setPill(el, text, codeForTone) {
+        el.textContent = text;
+        const tone = getPillTone(codeForTone || text);
+        el.className = 'pill' + (tone ? ' ' + tone : '');
+      }
+
+      function getHubMeta(icao) {
+        return HUB_FALLBACKS.find((h) => h.icao === icao) || { icao: icao, iata: icao, city: icao, name: icao, lat: 28.5562, lon: 77.1000 };
+      }
+
+      function getVisMeters(obj) {
+        if (!obj) return null;
+        if (typeof obj.effective_rvr_m === 'number') return obj.effective_rvr_m;
+        if (typeof obj.vis_m === 'number') return obj.vis_m;
+        if (typeof obj.visibility_m === 'number') return obj.visibility_m;
+        return null;
+      }
+
+      function computeTierDecision(detail, tier) {
+        const vis = getVisMeters(detail);
+        const cat = String(detail.cat_category || 'CAT_I').toUpperCase();
+
+        // Check if backend provides tier-specific decisions object
+        const decisions = detail.decisions || detail.tier_decisions;
+        if (decisions && decisions[tier]) {
+          return {
+            verdict: decisions[tier].verdict || decisions[tier].status || 'ON_TIME',
+            cab_advice: decisions[tier].cab_advice || decisions[tier].advice || detail.cab_advice || 'Operations normal.'
+          };
+        }
+
+        // If backend provides flat verdict/cab_advice and tier is CAT_IIIB_JET, use backend directly
+        if (tier === 'CAT_IIIB_JET' && detail.verdict && detail.cab_advice) {
+          return {
+            verdict: detail.verdict,
+            cab_advice: detail.cab_advice
+          };
+        }
+
+        // Derive cleanly for Regional ATR-72 (typically requires >= 550m CAT-I) or fallback
+        if (vis !== null) {
+          if (tier === 'REGIONAL_ATR') {
+            if (vis < 550) {
+              return {
+                verdict: 'HIGH_DIVERSION_RISK',
+                cab_advice: 'Regional ATR-72 lacks CAT-II/III autoland. High hold or diversion probability below 550m. Delay departure to airport.'
+              };
+            }
+            if (vis < 800) {
+              return {
+                verdict: 'HOLD_CAB_ADVISORY',
+                cab_advice: 'Visibility approaching CAT-I minimums for turboprop arrivals. Hold cab for 30 minutes and monitor airline slot.'
+              };
+            }
+            return {
+              verdict: 'ON_TIME',
+              cab_advice: 'Visibility above CAT-I minimums for Regional ATR-72 operations. Proceed to airport on standard schedule.'
+            };
+          } else {
+            if (vis < 175 || cat === 'BELOW_MINIMUMS') {
+              return {
+                verdict: 'HIGH_DIVERSION_RISK',
+                cab_advice: 'Runway visibility below CAT-IIIB minimums (175m). Ground-stop or diversion active. Do not depart for terminal yet.'
+              };
+            }
+            if (vis < 550 || cat === 'CAT_II' || cat === 'CAT_IIIA' || cat === 'CAT_IIIB') {
+              return {
+                verdict: 'HOLD_CAB_ADVISORY',
+                cab_advice: detail.cab_advice || 'Low-visibility CAT-II/III procedures active. Expect departure sequencing delays; hold cab until gate confirmation.'
+              };
+            }
+          }
+        }
+
+        return {
+          verdict: detail.verdict || 'ON_TIME',
+          cab_advice: detail.cab_advice || 'Runway visibility within normal operating limits. Proceed to airport as scheduled.'
+        };
+      }
+
+      async function apiFetch(url, options) {
+        const res = await fetch(url, options);
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = null;
+        }
+        if (!res.ok) {
+          const errMsg = (data && (data.detail || data.error || data.message)) || ('HTTP ' + res.status);
+          const err = new Error(errMsg);
+          err.status = res.status;
+          err.data = data;
+          throw err;
+        }
+        return data;
+      }
+
+      // Render Hub Switcher Strip
+      function renderHubStrip() {
+        const container = $('hub-strip');
+        container.textContent = '';
+
+        const byIcao = {};
+        state.airports.forEach((a) => {
+          if (a && a.icao) byIcao[a.icao] = a;
+        });
+
+        HUB_FALLBACKS.forEach((fallback) => {
+          const item = byIcao[fallback.icao] || fallback;
+          const icao = item.icao || fallback.icao;
+          const iata = item.iata || fallback.iata;
+          const city = item.city || fallback.city;
+          const vis = getVisMeters(item);
+          const cat = item.cat_category || 'CAT_I';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'hub-card' + (icao === state.selectedIcao ? ' active' : '');
+          btn.addEventListener('click', () => selectHub(icao));
+
+          const top = document.createElement('div');
+          top.className = 'hub-top';
+
+          const iataEl = document.createElement('span');
+          iataEl.className = 'hub-iata';
+          iataEl.textContent = iata;
+
+          const icaoEl = document.createElement('span');
+          icaoEl.className = 'hub-icao mono';
+          icaoEl.textContent = icao;
+
+          top.appendChild(iataEl);
+          top.appendChild(icaoEl);
+
+          const cityEl = document.createElement('div');
+          cityEl.className = 'hub-city';
+          cityEl.textContent = city;
+
+          const bottom = document.createElement('div');
+          bottom.className = 'hub-bottom';
+
+          const visEl = document.createElement('span');
+          visEl.className = 'hub-vis mono tnum';
+          visEl.textContent = vis !== null ? (vis + ' m') : '-- m';
+
+          const pillEl = document.createElement('span');
+          setPill(pillEl, cat, cat);
+
+          bottom.appendChild(visEl);
+          bottom.appendChild(pillEl);
+
+          btn.appendChild(top);
+          btn.appendChild(cityEl);
+          btn.appendChild(bottom);
+
+          container.appendChild(btn);
+        });
+      }
+
+      // Render 12-Hour SVG Area Chart
+      function renderVisibilityChart(detail) {
+        const wrap = $('svg-chart-wrap');
+        wrap.textContent = '';
+
+        const W = 560;
+        const H = 150;
+        const padL = 38;
+        const padR = 14;
+        const padT = 16;
+        const padB = 26;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        // Build 12h series from backend series, taf_blocks, or current visibility
+        let points = [];
+        const rawSeries = detail.visibility_series || detail.forecast_series || detail.chart_series;
+        if (Array.isArray(rawSeries) && rawSeries.length >= 2) {
+          points = rawSeries.slice(0, 12).map((p, idx) => ({
+            label: p.time_utc || p.hour_utc || p.label || ('+' + idx + 'h'),
+            vis: typeof p.vis_m === 'number' ? p.vis_m : (typeof p.effective_rvr_m === 'number' ? p.effective_rvr_m : 800)
+          }));
+        } else if (Array.isArray(detail.taf_blocks) && detail.taf_blocks.length >= 2) {
+          const curVis = getVisMeters(detail);
+          if (curVis !== null) {
+            points.push({ label: 'NOW', vis: curVis });
+          }
+          detail.taf_blocks.slice(0, 7).forEach((b) => {
+            points.push({
+              label: (b.window_utc || '').split('/')[0] || b.kind || 'TAF',
+              vis: typeof b.vis_m === 'number' ? b.vis_m : 1000
+            });
+          });
+        } else {
+          const base = getVisMeters(detail);
+          const v0 = base !== null ? base : 1200;
+          for (let i = 0; i < 7; i++) {
+            const solarLift = i >= 3 ? (i - 2) * 280 : 0;
+            points.push({
+              label: i === 0 ? 'NOW' : ('+' + (i * 2) + 'h'),
+              vis: Math.min(4000, v0 + solarLift)
+            });
+          }
+        }
+
+        const maxVis = Math.max(1200, ...points.map((p) => p.vis));
+        $('chart-max-label').textContent = 'Peak: ' + Math.max(...points.map((p) => p.vis)) + ' m | CAT-I Min: 550 m';
+
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', '12-Hour Visibility Forecast Chart');
+
+        const defs = document.createElementNS(ns, 'defs');
+        const grad = document.createElementNS(ns, 'linearGradient');
+        grad.setAttribute('id', 'visAreaGrad');
+        grad.setAttribute('x1', '0');
+        grad.setAttribute('y1', '0');
+        grad.setAttribute('x2', '0');
+        grad.setAttribute('y2', '1');
+
+        const stop1 = document.createElementNS(ns, 'stop');
+        stop1.setAttribute('offset', '0%');
+        stop1.setAttribute('stop-color', '#f3f4f6');
+        stop1.setAttribute('stop-opacity', '0.26');
+
+        const stop2 = document.createElementNS(ns, 'stop');
+        stop2.setAttribute('offset', '100%');
+        stop2.setAttribute('stop-color', '#f3f4f6');
+        stop2.setAttribute('stop-opacity', '0.01');
+
+        grad.appendChild(stop1);
+        grad.appendChild(stop2);
+        defs.appendChild(grad);
+        svg.appendChild(defs);
+
+        const toX = (idx) => padL + (points.length === 1 ? 0 : (idx / (points.length - 1)) * plotW);
+        const toY = (v) => padT + plotH - Math.min(1, Math.max(0, v / maxVis)) * plotH;
+
+        // Subtle gridlines
+        [0, 0.5, 1].forEach((ratio) => {
+          const y = padT + plotH * (1 - ratio);
+          const line = document.createElementNS(ns, 'line');
+          line.setAttribute('x1', padL);
+          line.setAttribute('x2', W - padR);
+          line.setAttribute('y1', y);
+          line.setAttribute('y2', y);
+          line.setAttribute('stroke', 'rgba(255,255,255,0.06)');
+          line.setAttribute('stroke-width', '1');
+          svg.appendChild(line);
+
+          const txt = document.createElementNS(ns, 'text');
+          txt.setAttribute('x', padL - 6);
+          txt.setAttribute('y', y + 3);
+          txt.setAttribute('text-anchor', 'end');
+          txt.setAttribute('fill', '#6b7280');
+          txt.setAttribute('font-size', '9');
+          txt.setAttribute('font-family', 'JetBrains Mono, monospace');
+          txt.textContent = Math.round(maxVis * ratio);
+          svg.appendChild(txt);
+        });
+
+        // 550m CAT-I threshold dashed line
+        const y550 = toY(550);
+        const threshLine = document.createElementNS(ns, 'line');
+        threshLine.setAttribute('x1', padL);
+        threshLine.setAttribute('x2', W - padR);
+        threshLine.setAttribute('y1', y550);
+        threshLine.setAttribute('y2', y550);
+        threshLine.setAttribute('stroke', '#f59e0b');
+        threshLine.setAttribute('stroke-width', '1');
+        threshLine.setAttribute('stroke-dasharray', '4 4');
+        svg.appendChild(threshLine);
+
+        const threshLabel = document.createElementNS(ns, 'text');
+        threshLabel.setAttribute('x', W - padR - 2);
+        threshLabel.setAttribute('y', Math.max(padT + 9, y550 - 4));
+        threshLabel.setAttribute('text-anchor', 'end');
+        threshLabel.setAttribute('fill', '#f59e0b');
+        threshLabel.setAttribute('font-size', '9');
+        threshLabel.setAttribute('font-family', 'JetBrains Mono, monospace');
+        threshLabel.textContent = '550m CAT-I';
+        svg.appendChild(threshLabel);
+
+        // Smooth cubic path
+        const coords = points.map((p, i) => ({ x: toX(i), y: toY(p.vis), label: p.label, vis: p.vis }));
+        let lineD = 'M ' + coords[0].x.toFixed(1) + ' ' + coords[0].y.toFixed(1);
+        for (let i = 0; i < coords.length - 1; i++) {
+          const p0 = coords[i];
+          const p1 = coords[i + 1];
+          const cx = ((p0.x + p1.x) / 2).toFixed(1);
+          lineD += ' C ' + cx + ' ' + p0.y.toFixed(1) + ', ' + cx + ' ' + p1.y.toFixed(1) + ', ' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1);
+        }
+
+        const areaD = lineD +
+          ' L ' + coords[coords.length - 1].x.toFixed(1) + ' ' + (padT + plotH).toFixed(1) +
+          ' L ' + coords[0].x.toFixed(1) + ' ' + (padT + plotH).toFixed(1) + ' Z';
+
+        const areaPath = document.createElementNS(ns, 'path');
+        areaPath.setAttribute('d', areaD);
+        areaPath.setAttribute('fill', 'url(#visAreaGrad)');
+        svg.appendChild(areaPath);
+
+        const linePath = document.createElementNS(ns, 'path');
+        linePath.setAttribute('d', lineD);
+        linePath.setAttribute('fill', 'none');
+        linePath.setAttribute('stroke', '#f3f4f6');
+        linePath.setAttribute('stroke-width', '2');
+        svg.appendChild(linePath);
+
+        // Data points & X-axis labels
+        coords.forEach((c, idx) => {
+          const dot = document.createElementNS(ns, 'circle');
+          dot.setAttribute('cx', c.x);
+          dot.setAttribute('cy', c.y);
+          dot.setAttribute('r', '3');
+          dot.setAttribute('fill', c.vis < 550 ? '#ef4444' : '#f3f4f6');
+          dot.setAttribute('stroke', '#0d0f12');
+          dot.setAttribute('stroke-width', '1.5');
+          svg.appendChild(dot);
+
+          if (coords.length <= 8 || idx % 2 === 0 || idx === coords.length - 1) {
+            const lbl = document.createElementNS(ns, 'text');
+            lbl.setAttribute('x', c.x);
+            lbl.setAttribute('y', H - 6);
+            lbl.setAttribute('text-anchor', idx === 0 ? 'start' : (idx === coords.length - 1 ? 'end' : 'middle'));
+            lbl.setAttribute('fill', '#9ca3af');
+            lbl.setAttribute('font-size', '9');
+            lbl.setAttribute('font-family', 'JetBrains Mono, monospace');
+            lbl.textContent = c.label;
+            svg.appendChild(lbl);
+          }
+        });
+
+        wrap.appendChild(svg);
+      }
+
+      // Render Hero Card
+      function renderHero(detail) {
+        if (!detail) return;
+        const meta = getHubMeta(detail.icao || state.selectedIcao);
+        const icao = detail.icao || meta.icao;
+        const iata = detail.iata || meta.iata;
+        const city = detail.city || meta.city;
+        const airportName = detail.name || meta.name;
+        const vis = getVisMeters(detail);
+        const cat = detail.cat_category || 'CAT_I';
+
+        $('hero-kicker').textContent = icao + ' : ' + String(airportName).toUpperCase();
+        $('hero-title').textContent = city + ' (' + iata + ')';
+        setPill($('hero-cat-pill'), cat, cat);
+
+        $('hero-rvr').textContent = vis !== null ? (vis + ' m') : '-- m';
+
+        const spread = detail.dew_point_spread_c !== undefined && detail.dew_point_spread_c !== null
+          ? detail.dew_point_spread_c + ' C'
+          : (detail.temp_c !== undefined && detail.dewpoint_c !== undefined
+            ? (Number(detail.temp_c) - Number(detail.dewpoint_c)).toFixed(1) + ' C'
+            : '-- C');
+        $('hero-spread').textContent = spread;
+
+        const wind = detail.wind_str || (detail.wind_kt !== undefined && detail.wind_kt !== null
+          ? (detail.wind_dir_deg !== undefined ? String(detail.wind_dir_deg).padStart(3, '0') + '/' : '') + detail.wind_kt + ' kt'
+          : '-- kt');
+        $('hero-wind').textContent = wind;
+
+        // Tier decision
+        const decision = computeTierDecision(detail, state.selectedTier);
+        const verdictText = String(decision.verdict).replace(/_/g, ' ');
+        setPill($('verdict-badge'), verdictText, decision.verdict);
+        $('verdict-badge').classList.add('verdict-badge');
+
+        const burnoff = detail.burn_off_utc || detail.estimated_burn_off_iso || detail.burn_off_time || 'Solar dissipation ~09:30 IST';
+        $('burnoff-label').textContent = 'Est. Burn-Off: ' + burnoff;
+        $('cab-advice').textContent = decision.cab_advice;
+
+        // Chart
+        renderVisibilityChart(detail);
+
+        // Polly Aditi Audio
+        const pollyBody = $('polly-body');
+        pollyBody.textContent = '';
+        if (detail.polly_url) {
+          $('polly-status-tag').textContent = 'AUDIO READY';
+          const audio = document.createElement('audio');
+          audio.className = 'polly-audio';
+          audio.controls = true;
+          audio.preload = 'none';
+          audio.src = detail.polly_url;
+          pollyBody.appendChild(audio);
+        } else {
+          $('polly-status-tag').textContent = 'STANDBY';
+          const cap = document.createElement('p');
+          cap.className = 'polly-caption';
+          cap.textContent = 'No Polly Aditi audio generated for current state. Audio synthesizes automatically on CAT state transitions or replay.';
+          pollyBody.appendChild(cap);
+        }
+      }
+
+      // Map initialization & update
+      function initMap() {
+        if (state.map) return;
+        state.map = L.map('radar-map', {
+          zoomControl: true,
+          attributionControl: false
+        }).setView([28.5562, 77.1000], 10);
+
+        state.tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          subdomains: 'abcd',
+          maxZoom: 18
+        }).addTo(state.map);
+
+        state.aircraftLayer = L.layerGroup().addTo(state.map);
+
+        window.addEventListener('resize', () => {
+          if (state.map) state.map.invalidateSize();
+        });
+      }
+
+      function renderMap(detail) {
+        initMap();
+        const meta = getHubMeta(detail.icao || state.selectedIcao);
+        const lat = typeof detail.lat === 'number' ? detail.lat : meta.lat;
+        const lon = typeof detail.lon === 'number' ? detail.lon : meta.lon;
+        const vis = getVisMeters(detail);
+        const cat = String(detail.cat_category || 'CAT_I').toUpperCase();
+
+        $('map-coords-label').textContent = lat.toFixed(4) + ', ' + lon.toFixed(4);
+        state.map.setView([lat, lon], 10, { animate: true });
+
+        if (state.visCircle) {
+          state.map.removeLayer(state.visCircle);
+        }
+        if (state.hubMarker) {
+          state.map.removeLayer(state.hubMarker);
+        }
+
+        let zoneColor = '#22c55e';
+        if (cat.includes('IIIB') || cat.includes('BELOW')) zoneColor = '#ef4444';
+        else if (cat.includes('CAT_II') || cat.includes('IIIA')) zoneColor = '#f59e0b';
+
+        const radiusMeters = Math.max(800, Math.min(12000, (vis || 1500) * 2));
+        state.visCircle = L.circle([lat, lon], {
+          radius: radiusMeters,
+          color: zoneColor,
+          weight: 1.5,
+          fillColor: zoneColor,
+          fillOpacity: 0.14
+        }).addTo(state.map);
+
+        state.hubMarker = L.circleMarker([lat, lon], {
+          radius: 6,
+          color: '#f8fafc',
+          weight: 2,
+          fillColor: zoneColor,
+          fillOpacity: 1
+        }).addTo(state.map);
+        state.hubMarker.bindTooltip((detail.icao || meta.icao) + ' (' + (vis !== null ? vis + 'm' : '--') + ')');
+
+        // OpenSky HUD & Markers
+        state.aircraftLayer.clearLayers();
+        const opensky = detail.opensky || {};
+        $('hud-opensky-status').textContent = opensky.status || 'UNAVAILABLE';
+        $('hud-total-ac').textContent = opensky.total_aircraft !== undefined ? opensky.total_aircraft : 0;
+        $('hud-low-ac').textContent = opensky.low_altitude_count !== undefined ? opensky.low_altitude_count : 0;
+
+        const sample = Array.isArray(opensky.sample_aircraft) ? opensky.sample_aircraft : [];
+        sample.forEach((ac) => {
+          if (typeof ac.lat !== 'number' || typeof ac.lon !== 'number') return;
+          const isLow = typeof ac.baro_altitude_m === 'number' && ac.baro_altitude_m < 1500;
+          const marker = L.circleMarker([ac.lat, ac.lon], {
+            radius: 4,
+            color: isLow ? '#f59e0b' : '#9ca3af',
+            weight: 1.5,
+            fillColor: isLow ? '#f59e0b' : '#e5e7eb',
+            fillOpacity: 0.9
+          }).addTo(state.aircraftLayer);
+
+          const callsign = (ac.callsign || ac.icao24 || 'ACFT').trim();
+          const altText = typeof ac.baro_altitude_m === 'number' ? Math.round(ac.baro_altitude_m) + 'm' : '--';
+          marker.bindTooltip(callsign + ' | Alt: ' + altText);
+        });
+
+        setTimeout(() => {
+          if (state.map) state.map.invalidateSize();
+        }, 60);
+      }
+
+      // Render TAF & Raw Dispatch
+      function renderTafAndRaw(detail) {
+        const tafGrid = $('taf-grid');
+        tafGrid.textContent = '';
+
+        const blocks = detail.taf_blocks || detail.forecast_blocks || [];
+        if (!Array.isArray(blocks) || blocks.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'No TAF forecast blocks parsed for this station.';
+          tafGrid.appendChild(empty);
+        } else {
+          blocks.forEach((b) => {
+            const card = document.createElement('div');
+            card.className = 'taf-block';
+
+            const kind = document.createElement('span');
+            kind.className = 'taf-kind mono';
+            kind.textContent = b.kind || 'BASE';
+
+            const win = document.createElement('span');
+            win.className = 'taf-window mono tnum';
+            win.textContent = b.window_utc || '--';
+
+            const row = document.createElement('div');
+            row.className = 'taf-vis-row';
+
+            const vis = document.createElement('span');
+            vis.className = 'taf-vis mono tnum';
+            vis.textContent = typeof b.vis_m === 'number' ? (b.vis_m + ' m') : '-- m';
+
+            const pill = document.createElement('span');
+            setPill(pill, b.cat_category || 'CAT_I', b.cat_category || 'CAT_I');
+
+            row.appendChild(vis);
+            row.appendChild(pill);
+
+            card.appendChild(kind);
+            card.appendChild(win);
+            card.appendChild(row);
+            tafGrid.appendChild(card);
+          });
+        }
+
+        $('raw-captured-iso').textContent = detail.captured_iso || '--';
+        $('raw-metar').textContent = detail.raw_metar || 'No raw METAR available.';
+        $('raw-taf').textContent = detail.raw_taf || 'No raw TAF available.';
+      }
+
+      // Render AWS Pipeline & Audit Trace
+      function renderAuditTrace(detail) {
+        $('audit-epoch').textContent = detail.state_epoch !== undefined && detail.state_epoch !== null ? String(detail.state_epoch) : '--';
+
+        const prev = detail.prev_cat || 'NONE';
+        const cur = detail.cat_category || 'CAT_I';
+        $('audit-transition').textContent = prev + ' -> ' + cur;
+
+        $('audit-sfn-arn').textContent = detail.sfn_execution_arn || 'None triggered for current epoch';
+        $('sfn-status-label').textContent = detail.sfn_status || (detail.sfn_execution_arn ? 'ACTIVE' : 'READY');
+
+        const historyList = $('history-list');
+        historyList.textContent = '';
+        const history = Array.isArray(detail.history) ? detail.history : [];
+        $('history-count').textContent = history.length + (history.length === 1 ? ' entry' : ' entries');
+
+        if (history.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'No historical state deltas recorded yet.';
+          historyList.appendChild(empty);
+          return;
+        }
+
+        history.forEach((h) => {
+          const row = document.createElement('div');
+          row.className = 'history-row';
+
+          const time = document.createElement('span');
+          time.className = 'history-time mono tnum';
+          time.textContent = h.captured_iso || h.timestamp || '--';
+
+          const rightGroup = document.createElement('div');
+          rightGroup.style.display = 'flex';
+          rightGroup.style.alignItems = 'center';
+          rightGroup.style.gap = '10px';
+
+          const rvr = document.createElement('span');
+          rvr.className = 'mono tnum';
+          const rvrVal = getVisMeters(h);
+          rvr.textContent = rvrVal !== null ? (rvrVal + ' m') : '-- m';
+
+          const pill = document.createElement('span');
+          setPill(pill, h.cat_category || 'CAT_I', h.cat_category || 'CAT_I');
+
+          rightGroup.appendChild(rvr);
+          rightGroup.appendChild(pill);
+
+          row.appendChild(time);
+          row.appendChild(rightGroup);
+          historyList.appendChild(row);
+        });
+      }
+
+      // Render Watches List
+      function renderWatches() {
+        const list = $('watches-list');
+        list.textContent = '';
+        $('watches-count').textContent = state.watches.length + (state.watches.length === 1 ? ' watch' : ' watches');
+
+        if (state.watches.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'No active flight watches armed.';
+          list.appendChild(empty);
+          return;
+        }
+
+        state.watches.forEach((w) => {
+          const row = document.createElement('div');
+          row.className = 'watch-row';
+
+          const info = document.createElement('div');
+          info.className = 'watch-info';
+
+          const flight = document.createElement('span');
+          flight.className = 'watch-flight mono';
+          flight.textContent = (w.flight_number || '--') + ' : ' + (w.icao || '--');
+
+          const meta = document.createElement('span');
+          meta.className = 'watch-meta';
+          meta.textContent = (w.aircraft_tier || 'CAT_IIIB_JET') + ' | ' + (w.passenger_contact || '--');
+
+          info.appendChild(flight);
+          info.appendChild(meta);
+
+          const statusPill = document.createElement('span');
+          const status = w.status || 'ARMED';
+          setPill(statusPill, status, status);
+
+          row.appendChild(info);
+          row.appendChild(statusPill);
+          list.appendChild(row);
+        });
+      }
+
+      function renderReplayBanner(isReplay, arn) {
+        const banner = $('replay-banner');
+        if (isReplay) {
+          banner.classList.add('visible');
+          $('replay-arn-badge').textContent = arn ? 'SFN ARN RECORDED' : 'REPLAY SNAPSHOT';
+        } else {
+          banner.classList.remove('visible');
+        }
+      }
+
+      // Data Loading
+      async function loadHealth() {
+        try {
+          await apiFetch('/api/health');
+          $('dot-ddb').className = 'status-dot';
+          $('dot-region').className = 'status-dot';
+        } catch (err) {
+          $('dot-ddb').className = 'status-dot warn';
+        }
+      }
+
+      async function loadAirports() {
+        try {
+          const data = await apiFetch('/api/airports');
+          if (data && Array.isArray(data.airports)) {
+            state.airports = data.airports;
+          }
+          renderHubStrip();
+        } catch (err) {
+          renderHubStrip();
+          showToast('Failed to load airport hubs: ' + err.message, 'error');
+        }
+      }
+
+      async function loadHubDetail(icao) {
+        try {
+          const detail = await apiFetch('/api/airports/' + encodeURIComponent(icao));
+          state.selectedDetail = detail;
+          state.isReplay = Boolean(detail.is_replay);
+          renderReplayBanner(state.isReplay, detail.sfn_execution_arn);
+          renderHero(detail);
+          renderMap(detail);
+          renderTafAndRaw(detail);
+          renderAuditTrace(detail);
+        } catch (err) {
+          showToast('Failed to load hub detail for ' + icao + ': ' + err.message, 'error');
+        }
+      }
+
+      async function loadWatches() {
+        try {
+          const data = await apiFetch('/api/watches');
+          state.watches = (data && Array.isArray(data.watches)) ? data.watches : [];
+          renderWatches();
+        } catch (err) {
+          showToast('Failed to load flight watches: ' + err.message, 'error');
+        }
+      }
+
+      async function selectHub(icao) {
+        state.selectedIcao = icao;
+        $('watch-icao').value = icao;
+        renderHubStrip();
+        await loadHubDetail(icao);
+      }
+
+      // Actions
+      async function handleRefreshLive() {
+        const btn = $('btn-refresh');
+        btn.disabled = true;
+        btn.textContent = 'Refreshing...';
+        hideToast();
+        try {
+          const res = await apiFetch('/api/ingest', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+          });
+          if (res && Array.isArray(res.airports)) {
+            state.airports = res.airports;
+            renderHubStrip();
+          } else {
+            await loadAirports();
+          }
+          await loadHubDetail(state.selectedIcao);
+          await loadWatches();
+          const count = res && res.ingested !== undefined ? res.ingested : state.airports.length;
+          const trans = res && res.transitions !== undefined ? res.transitions : 0;
+          showToast('Live feeds refreshed (' + count + ' hubs ingested, ' + trans + ' state transitions).', 'success');
+        } catch (err) {
+          showToast('Live feed refresh failed: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Refresh Live Feeds';
+        }
+      }
+
+      async function handleReplayBlackout() {
+        const btn = $('btn-replay');
+        btn.disabled = true;
+        btn.textContent = 'Replaying...';
+        hideToast();
+        try {
+          const snapshot = await apiFetch('/api/replay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ icao: 'VIDP' })
+          });
+          state.selectedIcao = 'VIDP';
+          $('watch-icao').value = 'VIDP';
+          state.selectedDetail = snapshot;
+          state.isReplay = Boolean(snapshot.is_replay !== undefined ? snapshot.is_replay : true);
+
+          // Update VIDP summary in hub strip if present
+          const idx = state.airports.findIndex((a) => a.icao === 'VIDP');
+          if (idx >= 0) {
+            state.airports[idx] = Object.assign({}, state.airports[idx], snapshot);
+          }
+          renderHubStrip();
+          renderReplayBanner(state.isReplay, snapshot.sfn_execution_arn);
+          renderHero(snapshot);
+          renderMap(snapshot);
+          renderTafAndRaw(snapshot);
+          renderAuditTrace(snapshot);
+          await loadWatches();
+          showToast('Historical Jan 14 2024 Delhi IGI CAT-IIIB blackout replay loaded.', 'success');
+        } catch (err) {
+          showToast('Replay failed: ' + err.message, 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Replay Jan 14 2024 DEL Blackout';
+        }
+      }
+
+      async function handleArmWatch(e) {
+        e.preventDefault();
+        const btn = $('btn-arm-watch');
+        btn.disabled = true;
+        btn.textContent = 'Arming...';
+        hideToast();
+
+        const payload = {
+          icao: $('watch-icao').value,
+          flight_number: $('watch-flight').value.trim(),
+          aircraft_tier: $('watch-tier').value,
+          passenger_contact: $('watch-contact').value.trim(),
+          idempotency_key: (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? window.crypto.randomUUID()
+            : ('fg-' + Date.now() + '-' + Math.random().toString(16).slice(2))
+        };
+
+        try {
+          await apiFetch('/api/watches', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          await loadWatches();
+          showToast('Flight watch armed for ' + payload.flight_number + ' at ' + payload.icao + '.', 'success');
+        } catch (err) {
+          if (err.status === 409) {
+            showToast('Duplicate flight watch already armed for this idempotency key or flight.', 'error');
+          } else {
+            showToast('Could not arm flight watch: ' + err.message, 'error');
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Arm Flight Watch';
+        }
+      }
+
+      // Wire events
+      $('toast-dismiss').addEventListener('click', hideToast);
+      $('btn-refresh').addEventListener('click', handleRefreshLive);
+      $('btn-replay').addEventListener('click', handleReplayBlackout);
+      $('watch-form').addEventListener('submit', handleArmWatch);
+
+      document.querySelectorAll('.tier-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tier-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.selectedTier = btn.getAttribute('data-tier');
+          if (state.selectedDetail) {
+            renderHero(state.selectedDetail);
+          }
+        });
+      });
+
+      // Boot
+      async function boot() {
+        initMap();
+        await Promise.all([
+          loadHealth(),
+          loadAirports(),
+          loadWatches()
+        ]);
+        await loadHubDetail(state.selectedIcao);
+      }
+
+      boot();
+    })();
+  </script>
 </body>
 </html>
