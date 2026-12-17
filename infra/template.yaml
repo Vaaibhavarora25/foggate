@@ -1,0 +1,380 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  FogGate: Event-driven North India CAT-III airport fog decision engine using
+  EventBridge, SQS + DLQs, DynamoDB single-table delta & fenced transitions,
+  Step Functions briefing workflow, Amazon Polly Aditi SSML -> S3, and HTTP API v2.
+
+Parameters:
+  CodeS3Bucket:
+    Type: String
+  CodeS3Key:
+    Type: String
+
+Resources:
+  FogGateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-state'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttl_epoch
+        Enabled: true
+
+  FogGateBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [GET, HEAD]
+            AllowedOrigins: ['*']
+            AllowedHeaders: ['*']
+            MaxAge: 3600
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireBriefingClips
+            Status: Enabled
+            ExpirationInDays: 7
+
+  FogGateIngestDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${AWS::StackName}-ingest-dlq'
+      MessageRetentionPeriod: 604800
+
+  FogGateIngestQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${AWS::StackName}-ingest-queue'
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FogGateIngestDLQ.Arn
+        maxReceiveCount: 3
+
+  FogGateAlertDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${AWS::StackName}-alert-dlq'
+      MessageRetentionPeriod: 604800
+
+  FogGateAlertQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${AWS::StackName}-alert-queue'
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FogGateAlertDLQ.Arn
+        maxReceiveCount: 3
+
+  FogGateLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: FogGateScopedAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:Query
+                  - dynamodb:Scan
+                Resource: !GetAtt FogGateTable.Arn
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                Resource: !Sub '${FogGateBucket.Arn}/*'
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource:
+                  - !GetAtt FogGateIngestQueue.Arn
+                  - !GetAtt FogGateAlertQueue.Arn
+              - Effect: Allow
+                Action:
+                  - polly:SynthesizeSpeech
+                Resource: '*'
+              - Effect: Allow
+                Action:
+                  - states:StartExecution
+                  - states:DescribeExecution
+                Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:*'
+
+  FogGateSfnRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: states.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: FogGateSfnInvokeLambdas
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource:
+                  - !GetAtt FogGateSfnBriefingFunction.Arn
+                  - !GetAtt FogGateSfnDispatchFunction.Arn
+
+  FogGateSfnBriefingFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-sfn-briefing'
+      Runtime: python3.12
+      Handler: foggate.handlers.sfn_briefing_handler
+      Role: !GetAtt FogGateLambdaRole.Arn
+      Timeout: 25
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Ref CodeS3Key
+      Environment:
+        Variables:
+          FOGGATE_TABLE: !Ref FogGateTable
+          FOGGATE_BUCKET: !Ref FogGateBucket
+
+  FogGateSfnDispatchFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-sfn-dispatch'
+      Runtime: python3.12
+      Handler: foggate.handlers.sfn_dispatch_handler
+      Role: !GetAtt FogGateLambdaRole.Arn
+      Timeout: 20
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Ref CodeS3Key
+      Environment:
+        Variables:
+          FOGGATE_TABLE: !Ref FogGateTable
+          FOGGATE_ALERT_QUEUE_URL: !Ref FogGateAlertQueue
+
+  FogGateStateMachine:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: !Sub '${AWS::StackName}-transition-pipeline'
+      RoleArn: !GetAtt FogGateSfnRole.Arn
+      DefinitionString: !Sub
+        - |
+          {
+            "Comment": "FogGate transition-triggered Polly Aditi briefing and alert dispatch",
+            "StartAt": "GeneratePollyBriefing",
+            "States": {
+              "GeneratePollyBriefing": {
+                "Type": "Task",
+                "Resource": "${BriefingArn}",
+                "Retry": [
+                  {
+                    "ErrorEquals": ["States.TaskFailed"],
+                    "IntervalSeconds": 2,
+                    "MaxAttempts": 2,
+                    "BackoffRate": 2.0
+                  }
+                ],
+                "Next": "DispatchWatchAlerts"
+              },
+              "DispatchWatchAlerts": {
+                "Type": "Task",
+                "Resource": "${DispatchArn}",
+                "Retry": [
+                  {
+                    "ErrorEquals": ["States.TaskFailed"],
+                    "IntervalSeconds": 2,
+                    "MaxAttempts": 2,
+                    "BackoffRate": 2.0
+                  }
+                ],
+                "End": true
+              }
+            }
+          }
+        - BriefingArn: !GetAtt FogGateSfnBriefingFunction.Arn
+          DispatchArn: !GetAtt FogGateSfnDispatchFunction.Arn
+
+  FogGateSchedulerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ingest-scheduler'
+      Runtime: python3.12
+      Handler: foggate.handlers.ingest_scheduler_handler
+      Role: !GetAtt FogGateLambdaRole.Arn
+      Timeout: 15
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Ref CodeS3Key
+      Environment:
+        Variables:
+          FOGGATE_INGEST_QUEUE_URL: !Ref FogGateIngestQueue
+
+  FogGateEventBridgeRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub '${AWS::StackName}-15m-ingest'
+      ScheduleExpression: rate(15 minutes)
+      State: ENABLED
+      Targets:
+        - Id: FogGateIngestTarget
+          Arn: !GetAtt FogGateSchedulerFunction.Arn
+
+  FogGateEventBridgePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref FogGateSchedulerFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt FogGateEventBridgeRule.Arn
+
+  FogGateIngestWorkerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-ingest-worker'
+      Runtime: python3.12
+      Handler: foggate.handlers.ingest_worker_handler
+      Role: !GetAtt FogGateLambdaRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Ref CodeS3Key
+      Environment:
+        Variables:
+          FOGGATE_TABLE: !Ref FogGateTable
+          FOGGATE_SFN_ARN: !Ref FogGateStateMachine
+
+  FogGateIngestSqsMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt FogGateIngestQueue.Arn
+      FunctionName: !GetAtt FogGateIngestWorkerFunction.Arn
+      BatchSize: 3
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+
+  FogGateAlertConsumerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-alert-consumer'
+      Runtime: python3.12
+      Handler: foggate.handlers.alert_consumer_handler
+      Role: !GetAtt FogGateLambdaRole.Arn
+      Timeout: 15
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Ref CodeS3Key
+
+  FogGateAlertSqsMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt FogGateAlertQueue.Arn
+      FunctionName: !GetAtt FogGateAlertConsumerFunction.Arn
+      BatchSize: 5
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+
+  FogGateApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-api'
+      Runtime: python3.12
+      Handler: foggate.handlers.api_handler
+      Role: !GetAtt FogGateLambdaRole.Arn
+      Timeout: 30
+      MemorySize: 256
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Ref CodeS3Key
+      Environment:
+        Variables:
+          FOGGATE_TABLE: !Ref FogGateTable
+          FOGGATE_BUCKET: !Ref FogGateBucket
+          FOGGATE_INGEST_QUEUE_URL: !Ref FogGateIngestQueue
+          FOGGATE_ALERT_QUEUE_URL: !Ref FogGateAlertQueue
+          FOGGATE_SFN_ARN: !Ref FogGateStateMachine
+
+  FogGateHttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub '${AWS::StackName}-http-api'
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: ['*']
+
+  FogGateHttpIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref FogGateHttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt FogGateApiFunction.Arn
+      PayloadFormatVersion: '2.0'
+
+  FogGateHttpCatchAllRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref FogGateHttpApi
+      RouteKey: $default
+      Target: !Sub 'integrations/${FogGateHttpIntegration}'
+
+  FogGateHttpStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref FogGateHttpApi
+      StageName: $default
+      AutoDeploy: true
+
+  FogGateApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref FogGateApiFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${FogGateHttpApi}/*'
+
+Outputs:
+  ApiEndpoint:
+    Value: !GetAtt FogGateHttpApi.ApiEndpoint
+  TableName:
+    Value: !Ref FogGateTable
+  BucketName:
+    Value: !Ref FogGateBucket
+  IngestQueueUrl:
+    Value: !Ref FogGateIngestQueue
+  AlertQueueUrl:
+    Value: !Ref FogGateAlertQueue
+  StateMachineArn:
+    Value: !Ref FogGateStateMachine
+  EventBridgeRuleName:
+    Value: !Ref FogGateEventBridgeRule

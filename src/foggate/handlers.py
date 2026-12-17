@@ -1,0 +1,415 @@
+"""Lambda handlers for FogGate HTTP API v2, EventBridge fan-out, SQS workers, and Step Functions."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from foggate.aws_services import AwsServiceSuite
+from foggate.feeds import (
+    assemble_airport_snapshots,
+    build_historical_replay_snapshot,
+)
+from foggate.icao_parser import AIRPORTS, build_bilingual_ssml
+from foggate.store import (
+    DuplicateWatchError,
+    DynamoDBFogStore,
+    LocalFogStore,
+    TransitionConflictError,
+)
+
+STATIC_HTML_PATH = Path(__file__).resolve().parent / "static" / "index.html"
+_LOCAL_STORE: LocalFogStore | None = None
+
+
+def get_store() -> Any:
+    """Use DynamoDBFogStore when FOGGATE_TABLE is set, else LocalFogStore."""
+    global _LOCAL_STORE
+    table = os.environ.get("FOGGATE_TABLE", "")
+    if table:
+        return DynamoDBFogStore(table_name=table, region_name=os.environ.get("AWS_REGION", "ap-southeast-2"))
+    if _LOCAL_STORE is None:
+        _LOCAL_STORE = LocalFogStore(os.environ.get("FOGGATE_LOCAL_DB", ":memory:"))
+    return _LOCAL_STORE
+
+
+def get_aws_suite() -> AwsServiceSuite:
+    return AwsServiceSuite()
+
+
+def _json_resp(status: int, body: Any) -> dict[str, Any]:
+    return {
+        "statusCode": status,
+        "headers": {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Headers": "Content-Type,X-Idempotency-Key",
+            "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+        },
+        "body": json.dumps(body),
+    }
+
+
+def _html_resp(status: int, html: str) -> dict[str, Any]:
+    return {
+        "statusCode": status,
+        "headers": {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache"},
+        "body": html,
+    }
+
+
+def _parse_body(event: dict[str, Any]) -> dict[str, Any]:
+    raw = event.get("body") or "{}"
+    if event.get("isBase64Encoded"):
+        raw = base64.b64decode(raw).decode("utf-8")
+    if isinstance(raw, dict):
+        return raw
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def _attach_fresh_urls(item: dict[str, Any], suite: AwsServiceSuite) -> dict[str, Any]:
+    out = dict(item)
+    if out.get("polly_key") and not out.get("polly_url"):
+        out["polly_url"] = suite.presign_audio_key(out["polly_key"])
+    elif out.get("polly_key"):
+        out["polly_url"] = suite.presign_audio_key(out["polly_key"])
+    return out
+
+
+def _trigger_or_run_briefing(
+    store: Any, suite: AwsServiceSuite, stored: dict[str, Any]
+) -> dict[str, Any]:
+    """Start Step Functions transition workflow, or execute inline when local."""
+    payload = {
+        "icao": stored["icao"],
+        "state_epoch": int(stored["state_epoch"]),
+        "cat_category": stored["cat_category"],
+        "effective_rvr_m": int(stored["effective_rvr_m"]),
+        "prev_cat": stored.get("prev_cat", "NONE"),
+        "is_replay": bool(stored.get("is_replay", False)),
+    }
+    if suite.sfn_arn:
+        arn = suite.start_transition_workflow(payload)
+        updated = store.attach_briefing(stored["icao"], stored.get("polly_key", ""), arn)
+        return _attach_fresh_urls(updated, suite)
+
+    b_out = handle_sfn_briefing(payload, store=store, aws_suite=suite)
+    d_out = handle_sfn_dispatch(b_out, store=store, aws_suite=suite)
+    latest = store.get_airport(stored["icao"]) or stored
+    latest = _attach_fresh_urls(latest, suite)
+    latest["polly_url"] = b_out.get("polly_url", latest.get("polly_url", ""))
+    latest["alerts_dispatched"] = d_out.get("alerts_dispatched", 0)
+    return latest
+
+
+def handle_api_request(
+    event: dict[str, Any],
+    store: Any | None = None,
+    aws_suite: AwsServiceSuite | None = None,
+    snapshots_fn: Any = assemble_airport_snapshots,
+) -> dict[str, Any]:
+    """Route HTTP API v2 requests cleanly from DynamoDB/SQLite state."""
+    store = store or get_store()
+    suite = aws_suite or get_aws_suite()
+
+    http_ctx = event.get("requestContext", {}).get("http", {})
+    method = str(http_ctx.get("method") or event.get("httpMethod") or "GET").upper()
+    path = str(event.get("rawPath") or event.get("path") or "/")
+
+    if method == "OPTIONS":
+        return _json_resp(204, {})
+
+    if method == "GET" and path == "/":
+        html = STATIC_HTML_PATH.read_text(encoding="utf-8") if STATIC_HTML_PATH.exists() else "<h1>FogGate</h1>"
+        return _html_resp(200, html)
+
+    if method == "GET" and path == "/api/health":
+        return _json_resp(
+            200,
+            {
+                "service": "foggate",
+                "status": "ok",
+                "region": suite.region_name,
+                "store_backend": "dynamodb" if os.environ.get("FOGGATE_TABLE") else "local-sqlite",
+                "sfn_configured": bool(suite.sfn_arn),
+                "polly_voice": "Aditi",
+                "eventbridge_schedule": "rate(15 minutes)",
+                "hubs_count": len(AIRPORTS),
+            },
+        )
+
+    if method == "GET" and path == "/api/airports":
+        items = store.list_airports()
+        if not items:
+            # Cold-boot seed once without hammering OpenSky synchronously if table is empty
+            for snap in snapshots_fn(list(AIRPORTS.keys()), include_opensky=True):
+                try:
+                    stored, _, _ = store.record_snapshot(snap)
+                    items.append(stored)
+                except TransitionConflictError:
+                    pass
+        items = [_attach_fresh_urls(x, suite) for x in items]
+        return _json_resp(200, {"airports": items})
+
+    if method == "POST" and path == "/api/ingest":
+        body = _parse_body(event)
+        requested_icao = body.get("icao")
+        icaos = [str(requested_icao).upper()] if requested_icao else list(AIRPORTS.keys())
+        for code in icaos:
+            if code not in AIRPORTS:
+                return _json_resp(400, {"error": "unknown_icao", "icao": code})
+
+        force_briefing = bool(body.get("force_briefing", False))
+        results: list[dict[str, Any]] = []
+        transitions: list[str] = []
+        for snap in snapshots_fn(icaos, include_opensky=True):
+            try:
+                stored, transitioned, prev_cat = store.record_snapshot(
+                    snap, force_transition=force_briefing
+                )
+            except TransitionConflictError:
+                continue
+            if transitioned:
+                transitions.append(f"{stored['icao']}:{prev_cat}->{stored['cat_category']}")
+                stored = _trigger_or_run_briefing(store, suite, stored)
+            results.append(_attach_fresh_urls(stored, suite))
+
+        return _json_resp(200, {"ingested": len(results), "transitions": transitions, "airports": results})
+
+    if method == "POST" and path == "/api/replay":
+        body = _parse_body(event)
+        icao = str(body.get("icao") or "VIDP").upper()
+        if icao not in AIRPORTS:
+            return _json_resp(400, {"error": "unknown_icao", "icao": icao})
+        snap = build_historical_replay_snapshot(icao)
+        stored, _, _ = store.record_snapshot(snap, force_transition=True)
+        # Synthesize briefing synchronously as well so UI/caller gets an immediate playable URL even while SFN runs async
+        ssml = build_bilingual_ssml(stored)
+        polly_key, polly_url = suite.synthesize_aditi_ssml_to_s3(
+            stored["icao"], int(stored["state_epoch"]), ssml
+        )
+        arn = ""
+        if suite.sfn_arn:
+            arn = suite.start_transition_workflow(
+                {
+                    "icao": stored["icao"],
+                    "state_epoch": int(stored["state_epoch"]),
+                    "cat_category": stored["cat_category"],
+                    "effective_rvr_m": int(stored["effective_rvr_m"]),
+                    "prev_cat": stored.get("prev_cat", "NONE"),
+                    "is_replay": True,
+                }
+            )
+        else:
+            handle_sfn_dispatch({"icao": stored["icao"], "state_epoch": int(stored["state_epoch"]), "cat_category": stored["cat_category"], "effective_rvr_m": int(stored["effective_rvr_m"]), "is_replay": True}, store=store, aws_suite=suite)
+        updated = store.attach_briefing(stored["icao"], polly_key, arn)
+        updated["polly_url"] = polly_url
+        if arn:
+            updated["sfn_status"] = suite.describe_execution(arn)
+        return _json_resp(200, updated)
+
+    if method == "GET" and path == "/api/watches":
+        return _json_resp(200, {"watches": store.list_watches()})
+
+    if method == "POST" and path == "/api/watches":
+        body = _parse_body(event)
+        icao = str(body.get("icao") or "VIDP").upper()
+        if icao not in AIRPORTS:
+            return _json_resp(400, {"error": "unknown_icao", "icao": icao})
+        flight_number = str(body.get("flight_number") or "6E-204").strip()
+        aircraft_tier = str(body.get("aircraft_tier") or "CAT3B_JET").strip()
+        passenger_contact = str(body.get("passenger_contact") or "passenger@example.com").strip()
+        headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+        idempotency_key = str(
+            body.get("idempotency_key") or headers.get("x-idempotency-key") or ""
+        ).strip()
+        if not idempotency_key:
+            return _json_resp(400, {"error": "idempotency_key_required"})
+
+        try:
+            watch = store.create_watch(
+                icao=icao,
+                flight_number=flight_number,
+                aircraft_tier=aircraft_tier,
+                passenger_contact=passenger_contact,
+                idempotency_key=idempotency_key,
+            )
+            return _json_resp(201, watch)
+        except DuplicateWatchError as exc:
+            return _json_resp(
+                409,
+                {
+                    "error": "duplicate_idempotency_key",
+                    "existing_watch_id": exc.existing_watch_id,
+                    "message": str(exc),
+                },
+            )
+
+    parts = [p for p in path.split("/") if p]
+    if method == "GET" and len(parts) == 3 and parts[0] == "api" and parts[1] == "airports":
+        icao = parts[2].upper()
+        item = store.get_airport(icao)
+        if not item:
+            return _json_resp(404, {"error": "airport_not_found", "icao": icao})
+        item = _attach_fresh_urls(item, suite)
+        if item.get("sfn_execution_arn"):
+            item["sfn_status"] = suite.describe_execution(item["sfn_execution_arn"])
+        return _json_resp(200, item)
+
+    return _json_resp(404, {"error": "route_not_found", "method": method, "path": path})
+
+
+def api_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    return handle_api_request(event)
+
+
+def ingest_scheduler_handler(
+    event: dict[str, Any], context: Any, aws_suite: AwsServiceSuite | None = None
+) -> dict[str, Any]:
+    """EventBridge 15-minute cron handler fanning out hubs to SQS ingest queue."""
+    suite = aws_suite or get_aws_suite()
+    msg_ids = suite.enqueue_ingest_airports(list(AIRPORTS.keys()))
+    return {"enqueued": len(msg_ids), "message_ids": msg_ids}
+
+
+def handle_ingest_worker(
+    event: dict[str, Any],
+    store: Any | None = None,
+    aws_suite: AwsServiceSuite | None = None,
+    snapshots_fn: Any = assemble_airport_snapshots,
+) -> dict[str, Any]:
+    """SQS ingest worker writing METAR/TAF/OpenSky deltas and starting SFN on CAT shift."""
+    store = store or get_store()
+    suite = aws_suite or get_aws_suite()
+    failures: list[dict[str, str]] = []
+    processed = 0
+    for rec in event.get("Records", []):
+        msg_id = str(rec.get("messageId", "unknown"))
+        try:
+            body = json.loads(rec.get("body", "{}"))
+            icao = str(body.get("icao", "")).upper()
+            if icao not in AIRPORTS:
+                continue
+            snaps = snapshots_fn([icao], include_opensky=True)
+            for snap in snaps:
+                try:
+                    stored, transitioned, _ = store.record_snapshot(snap)
+                    if transitioned and suite.sfn_arn:
+                        arn = suite.start_transition_workflow(
+                            {
+                                "icao": stored["icao"],
+                                "state_epoch": int(stored["state_epoch"]),
+                                "cat_category": stored["cat_category"],
+                                "effective_rvr_m": int(stored["effective_rvr_m"]),
+                                "prev_cat": stored.get("prev_cat", "NONE"),
+                                "is_replay": False,
+                            }
+                        )
+                        store.attach_briefing(stored["icao"], "", arn)
+                except TransitionConflictError:
+                    pass
+            processed += 1
+        except Exception:
+            failures.append({"itemIdentifier": msg_id})
+    return {"processed": processed, "batchItemFailures": failures}
+
+
+def ingest_worker_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    return handle_ingest_worker(event)
+
+
+def handle_sfn_briefing(
+    event: dict[str, Any],
+    store: Any | None = None,
+    aws_suite: AwsServiceSuite | None = None,
+) -> dict[str, Any]:
+    """Step Functions state 1: Generate bilingual Polly Aditi SSML MP3 into S3."""
+    store = store or get_store()
+    suite = aws_suite or get_aws_suite()
+    icao = str(event.get("icao", "VIDP")).upper()
+    snap = store.get_airport(icao) or event
+    ssml = build_bilingual_ssml(snap)
+    epoch = int(event.get("state_epoch", snap.get("state_epoch", 1)))
+    polly_key, polly_url = suite.synthesize_aditi_ssml_to_s3(icao, epoch, ssml)
+    if store.get_airport(icao):
+        store.attach_briefing(icao, polly_key, "")
+    return {
+        "icao": icao,
+        "state_epoch": epoch,
+        "cat_category": event.get("cat_category", snap.get("cat_category", "NORMAL")),
+        "effective_rvr_m": int(event.get("effective_rvr_m", snap.get("effective_rvr_m", 5000))),
+        "is_replay": bool(event.get("is_replay", False)),
+        "polly_key": polly_key,
+        "polly_url": polly_url,
+    }
+
+
+def sfn_briefing_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    return handle_sfn_briefing(event)
+
+
+def handle_sfn_dispatch(
+    event: dict[str, Any],
+    store: Any | None = None,
+    aws_suite: AwsServiceSuite | None = None,
+) -> dict[str, Any]:
+    """Step Functions state 2: Match armed passenger watches and enqueue SQS alerts."""
+    store = store or get_store()
+    suite = aws_suite or get_aws_suite()
+    icao = str(event.get("icao", "VIDP")).upper()
+    watches = store.list_watches(icao=icao)
+    dispatched = 0
+    for w in watches:
+        payload = {
+            "watch_id": w["watch_id"],
+            "icao": icao,
+            "flight_number": w["flight_number"],
+            "aircraft_tier": w["aircraft_tier"],
+            "passenger_contact": w["passenger_contact"],
+            "cat_category": event.get("cat_category"),
+            "effective_rvr_m": event.get("effective_rvr_m"),
+            "polly_url": event.get("polly_url", ""),
+            "is_replay": bool(event.get("is_replay", False)),
+        }
+        suite.enqueue_passenger_alert(payload)
+        store.mark_watch_alerted(w["watch_id"])
+        dispatched += 1
+    return {"icao": icao, "alerts_dispatched": dispatched}
+
+
+def sfn_dispatch_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    return handle_sfn_dispatch(event)
+
+
+def alert_consumer_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    """SQS passenger alert consumer with partial batch failure safety."""
+    failures: list[dict[str, str]] = []
+    processed = 0
+    for rec in event.get("Records", []):
+        msg_id = str(rec.get("messageId", "unknown"))
+        try:
+            body = json.loads(rec.get("body", "{}"))
+            print(
+                json.dumps(
+                    {
+                        "event": "FOGGATE_PASSENGER_ALERT_DISPATCHED",
+                        "message_id": msg_id,
+                        "watch_id": body.get("watch_id"),
+                        "icao": body.get("icao"),
+                        "flight_number": body.get("flight_number"),
+                        "cat_category": body.get("cat_category"),
+                        "effective_rvr_m": body.get("effective_rvr_m"),
+                    }
+                )
+            )
+            processed += 1
+        except Exception:
+            failures.append({"itemIdentifier": msg_id})
+    return {"processed": processed, "batchItemFailures": failures}

@@ -1,0 +1,159 @@
+"""End-to-end mocked tests covering FogGate HTTP API, EventBridge, SQS, Step Functions, and Polly."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from foggate.aws_services import AwsServiceSuite
+from foggate.feeds import build_historical_replay_snapshot
+from foggate.handlers import (
+    alert_consumer_handler,
+    handle_api_request,
+    handle_ingest_worker,
+    ingest_scheduler_handler,
+)
+from foggate.store import LocalFogStore
+
+
+class FakeFogSuite(AwsServiceSuite):
+    def __init__(self) -> None:
+        super().__init__(
+            region_name="ap-southeast-2",
+            bucket_name="fake-foggate-bucket",
+            ingest_queue_url="https://sqs.ap-southeast-2.amazonaws.com/000/ingest",
+            alert_queue_url="https://sqs.ap-southeast-2.amazonaws.com/000/alert",
+            sfn_arn="",
+        )
+        self.enqueued_ingest: list[str] = []
+        self.enqueued_alerts: list[dict] = []
+
+    def synthesize_aditi_ssml_to_s3(self, icao: str, state_epoch: int, ssml_text: str) -> tuple[str, str]:
+        assert "<speak>" in ssml_text
+        key = f"briefings/{icao}/epoch-{state_epoch}.mp3"
+        return key, f"https://example.invalid/{key}"
+
+    def presign_audio_key(self, key: str) -> str:
+        return f"https://example.invalid/{key}"
+
+    def enqueue_ingest_airports(self, icaos: list[str]) -> list[str]:
+        self.enqueued_ingest.extend(icaos)
+        return [f"msg-{c}" for c in icaos]
+
+    def enqueue_passenger_alert(self, payload: dict) -> str:
+        self.enqueued_alerts.append(payload)
+        return "alert-msg-001"
+
+
+def _ev(method: str, path: str, body: dict | None = None) -> dict:
+    return {
+        "rawPath": path,
+        "requestContext": {"http": {"method": method}},
+        "body": json.dumps(body) if body is not None else None,
+        "headers": {},
+    }
+
+
+def _fake_snaps(icaos: list[str], include_opensky: bool = True) -> list[dict]:
+    out = []
+    for code in icaos:
+        s = build_historical_replay_snapshot(code)
+        s["is_replay"] = False
+        s["mode"] = "live"
+        if code != "VIDP":
+            s["cat_category"] = "NORMAL"
+            s["cat_severity"] = 0
+            s["effective_rvr_m"] = 2500
+        out.append(s)
+    return out
+
+
+def test_api_airports_watches_and_replay() -> None:
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+
+    home = handle_api_request(_ev("GET", "/"), store=store, aws_suite=suite)
+    assert home["statusCode"] == 200 and "FogGate" in home["body"]
+
+    health = handle_api_request(_ev("GET", "/api/health"), store=store, aws_suite=suite)
+    assert health["statusCode"] == 200
+    assert json.loads(health["body"])["polly_voice"] == "Aditi"
+
+    airports = handle_api_request(
+        _ev("GET", "/api/airports"), store=store, aws_suite=suite, snapshots_fn=_fake_snaps
+    )
+    assert airports["statusCode"] == 200
+    assert len(json.loads(airports["body"])["airports"]) == 6
+
+    w1 = handle_api_request(
+        _ev(
+            "POST",
+            "/api/watches",
+            {
+                "icao": "VIDP",
+                "flight_number": "6E-204",
+                "aircraft_tier": "CAT1_REGIONAL",
+                "passenger_contact": "vaaibhav@example.com",
+                "idempotency_key": "idem-watch-01",
+            },
+        ),
+        store=store,
+        aws_suite=suite,
+    )
+    assert w1["statusCode"] == 201
+
+    w_dup = handle_api_request(
+        _ev("POST", "/api/watches", {"icao": "VIDP", "idempotency_key": "idem-watch-01"}),
+        store=store,
+        aws_suite=suite,
+    )
+    assert w_dup["statusCode"] == 409
+
+    replay = handle_api_request(
+        _ev("POST", "/api/replay", {"icao": "VIDP"}),
+        store=store,
+        aws_suite=suite,
+    )
+    assert replay["statusCode"] == 200
+    rb = json.loads(replay["body"])
+    assert rb["is_replay"] is True
+    assert rb["polly_url"].endswith(".mp3")
+    assert len(suite.enqueued_alerts) == 1
+    assert suite.enqueued_alerts[0]["flight_number"] == "6E-204"
+
+
+def test_eventbridge_ingest_and_alert_consumer() -> None:
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+
+    sched = ingest_scheduler_handler({}, None, aws_suite=suite)
+    assert sched["enqueued"] == 6
+
+    worker = handle_ingest_worker(
+        {
+            "Records": [
+                {"messageId": "m1", "body": json.dumps({"icao": "VIDP"})},
+                {"messageId": "m2", "body": "bad-json"},
+            ]
+        },
+        store=store,
+        aws_suite=suite,
+        snapshots_fn=_fake_snaps,
+    )
+    assert worker["processed"] == 1
+    assert worker["batchItemFailures"] == [{"itemIdentifier": "m2"}]
+
+    ac = alert_consumer_handler(
+        {
+            "Records": [
+                {"messageId": "a1", "body": json.dumps({"watch_id": "w1", "icao": "VIDP"})},
+                {"messageId": "a2", "body": "invalid"},
+            ]
+        },
+        None,
+    )
+    assert ac["processed"] == 1
+    assert ac["batchItemFailures"] == [{"itemIdentifier": "a2"}]

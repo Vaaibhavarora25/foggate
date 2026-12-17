@@ -149,7 +149,7 @@ class LocalFogStore:
                 row = self._conn.execute("SELECT payload FROM airports WHERE icao = ?", (icao,)).fetchone()
                 if not row:
                     raise FogStoreError(f"Airport {icao} missing")
-                data = json.loads(row[1])
+                data = json.loads(row[0])
                 if polly_key:
                     data["polly_key"] = polly_key
                 if sfn_execution_arn:
@@ -310,9 +310,7 @@ class DynamoDBFogStore:
                 Key={"pk": f"AIRPORT#{icao}", "sk": "LATEST"},
                 UpdateExpression="SET state_epoch = :ne, transition_claimed_at = :ts",
                 ConditionExpression="state_epoch = :ee",
-                ExpressionAttributeValues={"ne": expected_epoch + 1, "ts": int(time.time()), "ee": expected_epoch}
-                if False
-                else {":ne": expected_epoch + 1, ":ts": int(time.time()), ":ee": expected_epoch},
+                ExpressionAttributeValues={":ne": expected_epoch + 1, ":ts": int(time.time()), ":ee": expected_epoch},
                 ReturnValues="ALL_NEW",
             )
             out = _from_dynamo(resp["Attributes"])
