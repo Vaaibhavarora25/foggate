@@ -1,2163 +1,2078 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FogGate : North India CAT-III Runway Fog &amp; Passenger Hold Decision Engine</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FogGate | North India Morning Flight Fog Check</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
-      --bg-canvas: #090a0c;
-      --bg-card: #121418;
-      --bg-sub: #0d0f12;
-      --bg-elevated: #181b20;
-      --border-hairline: rgba(255, 255, 255, 0.08);
-      --border-sub: rgba(255, 255, 255, 0.07);
-      --border-strong: rgba(255, 255, 255, 0.16);
-
-      --text-primary: #f3f4f6;
-      --text-secondary: #9ca3af;
-      --text-muted: #6b7280;
-
-      --btn-primary-bg: #f8fafc;
-      --btn-primary-fg: #090a0c;
-
-      --emerald: #22c55e;
-      --emerald-bg: rgba(34, 197, 94, 0.12);
-      --emerald-border: rgba(34, 197, 94, 0.32);
-
+      --bg-top: #0b1628;
+      --bg-mid: #11223d;
+      --bg-bot: #193154;
+      --card-surface: #13223a;
+      --card-inner: #0e1b30;
+      --card-hover: #182b49;
+      --line: rgba(148, 163, 184, 0.22);
+      --line-strong: rgba(148, 163, 184, 0.35);
+      --text-main: #f1f5f9;
+      --text-bright: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --ice-blue: #38bdf8;
       --amber: #f59e0b;
-      --amber-bg: rgba(245, 158, 11, 0.12);
-      --amber-border: rgba(245, 158, 11, 0.34);
-
+      --amber-dark: #b45309;
+      --green: #10b981;
+      --green-dark: #059669;
       --crimson: #ef4444;
-      --crimson-bg: rgba(239, 68, 68, 0.12);
-      --crimson-border: rgba(239, 68, 68, 0.34);
-
-      --neutral-bg: rgba(255, 255, 255, 0.05);
-      --neutral-border: rgba(255, 255, 255, 0.12);
-
-      --radius-card: 14px;
-      --radius-sub: 10px;
-      --transition: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      --crimson-dark: #b91c1c;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
     }
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      background-color: var(--bg-canvas);
-      color: var(--text-primary);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 14px;
+    body {
+      font-family: var(--font-sans);
+      color: var(--text-main);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 55%, var(--bg-bot) 100%);
+      min-height: 100vh;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+      position: relative;
     }
 
-    .mono {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    /* Full-Page Fixed Pixel Snow & Stepped Bottom Ridge Canvas */
+    #bgSnowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
     }
 
-    .tnum {
-      font-variant-numeric: tabular-nums;
+    .sky-stage {
+      position: relative;
+      z-index: 2;
+      padding-top: 20px;
     }
 
-    .app-shell {
-      max-width: 1360px;
+    .pixel-flake-svg {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.42;
+    }
+
+    .container {
+      position: relative;
+      z-index: 2;
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 20px 24px 40px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
+      padding: 0 20px;
     }
 
-    /* Header */
-    .header-bar {
+    /* Clean Top Bar - No Glowing Dots or Squares */
+    .top-nav {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: 14px 18px;
-      background: var(--bg-card);
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-card);
-      flex-wrap: wrap;
-    }
-
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-
-    .brand-mark {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .brand-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      background: var(--bg-sub);
-      border: 1px solid var(--border-strong);
-      display: grid;
-      place-items: center;
-      color: var(--text-primary);
-      font-weight: 700;
-      font-size: 13px;
-      letter-spacing: -0.02em;
-    }
-
-    .brand-title {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .brand-subtitle {
-      font-size: 12px;
-      color: var(--text-secondary);
-      padding-left: 12px;
-      border-left: 1px solid var(--border-hairline);
-    }
-
-    .telemetry-strip {
-      display: flex;
-      align-items: center;
       gap: 12px;
-      flex-wrap: wrap;
+      padding: 10px 18px;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 10px 28px rgba(5, 11, 22, 0.35);
     }
 
-    .telemetry-chip {
-      display: inline-flex;
+    .brand {
+      display: flex;
+      align-items: center;
+      font-weight: 800;
+      font-size: 1.14rem;
+      letter-spacing: -0.025em;
+      color: var(--text-bright);
+      white-space: nowrap;
+    }
+
+    .city-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(11, 22, 40, 0.78);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      overflow: visible;
+    }
+
+    .city-pill {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 0.81rem;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .city-pill:hover {
+      color: var(--text-bright);
+      background: rgba(148, 163, 184, 0.12);
+    }
+
+    .city-pill.active {
+      background: var(--text-bright);
+      color: #0f172a;
+      border-color: #e2e8f0;
+      box-shadow: 0 2px 8px rgba(2, 6, 23, 0.35);
+    }
+
+    .nav-actions {
+      display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 11px;
-      color: var(--text-secondary);
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-weight: 500;
+      white-space: nowrap;
     }
 
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--emerald);
-      flex-shrink: 0;
-    }
-
-    .status-dot.warn {
-      background: var(--amber);
-    }
-
-    .status-dot.err {
-      background: var(--crimson);
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    button {
-      font-family: inherit;
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: rgba(19, 34, 58, 0.9);
+      color: var(--text-bright);
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 0.79rem;
+      padding: 7px 13px;
+      border-radius: 8px;
       cursor: pointer;
-      transition: all var(--transition);
+      transition: all 0.14s ease;
     }
 
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
+    .pill-btn:hover {
+      border-color: var(--ice-blue);
+      background: var(--card-hover);
     }
 
-    .btn-primary {
-      background: var(--btn-primary-bg);
-      color: var(--btn-primary-fg);
-      border: 1px solid var(--btn-primary-bg);
-      border-radius: var(--radius-sub);
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
+    .pill-btn.replay-btn {
+      background: rgba(180, 83, 9, 0.25);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fde68a;
     }
 
-    .btn-primary:hover:not(:disabled) {
-      background: #e2e8f0;
-      border-color: #e2e8f0;
+    .pill-btn.replay-btn:hover {
+      background: rgba(180, 83, 9, 0.4);
     }
 
-    .btn-replay {
-      background: var(--bg-elevated);
-      color: var(--amber);
-      border: 1px solid var(--amber-border);
-      border-radius: var(--radius-sub);
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-    }
-
-    .btn-replay:hover:not(:disabled) {
-      background: rgba(245, 158, 11, 0.14);
-      border-color: var(--amber);
-    }
-
-    /* Banners & Toasts */
+    /* Conditional Replay Banner */
     .replay-banner {
       display: none;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      margin-top: 14px;
       padding: 10px 16px;
-      border-radius: var(--radius-sub);
-      background: var(--amber-bg);
-      border: 1px solid var(--amber-border);
-      color: #fde68a;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
+      background: rgba(120, 53, 15, 0.45);
+      border: 1px solid #f59e0b;
+      border-radius: 10px;
+      color: #fef3c7;
+      font-size: 0.86rem;
+      font-weight: 700;
     }
 
     .replay-banner.visible {
       display: flex;
     }
 
-    .toast-strip {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 14px;
-      border-radius: var(--radius-sub);
-      background: var(--bg-card);
-      border: 1px solid var(--border-strong);
-      color: var(--text-secondary);
-      font-size: 12px;
-    }
-
-    .toast-strip.visible {
-      display: flex;
-    }
-
-    .toast-strip.error {
-      background: var(--crimson-bg);
-      border-color: var(--crimson-border);
-      color: #fecaca;
-    }
-
-    .toast-strip.success {
-      background: var(--emerald-bg);
-      border-color: var(--emerald-border);
-      color: #bbf7d0;
-    }
-
-    .toast-dismiss {
-      background: transparent;
+    .replay-return-btn {
+      appearance: none;
+      background: #f59e0b;
+      color: #0f172a;
       border: none;
-      color: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 2px 6px;
       border-radius: 6px;
+      padding: 5px 12px;
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
     }
 
-    .toast-dismiss:hover {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    /* Hub Switcher Strip */
-    .hub-strip {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 12px;
-    }
-
-    .hub-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-card);
-      padding: 12px 14px;
-      text-align: left;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      color: inherit;
-    }
-
-    .hub-card:hover {
-      background: var(--bg-elevated);
-      border-color: var(--border-strong);
-    }
-
-    .hub-card.active {
-      background: #161920;
-      border-color: rgba(255, 255, 255, 0.28);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
-
-    .hub-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .hub-iata {
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text-primary);
-    }
-
-    .hub-icao {
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .hub-city {
-      font-size: 12px;
-      color: var(--text-secondary);
-      white-space: nowrap;
+    /* Airy Hero Winter Airport Window Card with Smooth Sky Transition */
+    .hero-window-card {
+      position: relative;
+      margin: 24px 0 0;
+      min-height: 334px;
+      background: linear-gradient(180deg, #0c1a30 0%, #182e52 100%);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 22px;
       overflow: hidden;
-      text-overflow: ellipsis;
+      box-shadow: 0 22px 52px rgba(4, 10, 22, 0.52);
+      transition: background 0.6s ease, border-color 0.45s ease;
     }
 
-    .hub-bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 2px;
+    .hero-window-card.sky-morning {
+      background: linear-gradient(180deg, #173054 0%, #294b7a 100%);
     }
 
-    .hub-vis {
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    /* Semantic Pills */
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 3px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      border: 1px solid var(--neutral-border);
-      background: var(--neutral-bg);
-      color: var(--text-secondary);
-      white-space: nowrap;
-    }
-
-    .pill-emerald {
-      background: var(--emerald-bg);
-      border-color: var(--emerald-border);
-      color: var(--emerald);
-    }
-
-    .pill-amber {
-      background: var(--amber-bg);
-      border-color: var(--amber-border);
-      color: var(--amber);
-    }
-
-    .pill-crimson {
-      background: var(--crimson-bg);
-      border-color: var(--crimson-border);
-      color: var(--crimson);
-    }
-
-    /* Hero Passenger Decision Card */
-    .hero-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-card);
-      padding: 22px;
-      display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
-      gap: 24px;
-      align-items: stretch;
-    }
-
-    .hero-left {
+    .window-illustration {
+      position: relative;
+      width: 100%;
+      min-height: 334px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 18px;
     }
 
-    .hero-header {
+    /* 3-Layer Semi-Transparent Moving Winter Fog Plumes Canvas */
+    #fogPlumeCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* Calm Spacious Hero Content (4 items only) */
+    .hero-calm-body {
+      position: relative;
+      z-index: 6;
+      padding: 34px 32px 12px;
+      max-width: 780px;
+    }
+
+    .kicker-row {
       display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
     }
 
-    .hero-title-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .hero-kicker {
-      font-size: 11px;
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
       font-weight: 600;
-      text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--text-muted);
+      text-transform: uppercase;
+      color: var(--ice-blue);
     }
 
-    .hero-airport-title {
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      margin: 0;
-      color: var(--text-primary);
-    }
-
-    .hero-metrics-row {
-      display: flex;
-      align-items: baseline;
-      gap: 24px;
-      flex-wrap: wrap;
-      padding: 14px 16px;
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-    }
-
-    .rvr-block {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .metric-label {
-      font-size: 11px;
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-
-    .rvr-value {
-      font-size: 40px;
-      line-height: 1.05;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      color: var(--text-primary);
-    }
-
-    .sub-metrics {
-      display: flex;
-      gap: 20px;
-      flex-wrap: wrap;
-    }
-
-    .sub-metric {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .sub-metric-val {
-      font-size: 15px;
+    .verdict-pill-tag {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
       font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .tier-toggle {
-      display: inline-flex;
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-      padding: 3px;
-      gap: 4px;
-      align-self: flex-start;
-    }
-
-    .tier-btn {
-      background: transparent;
-      border: none;
-      color: var(--text-secondary);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 7px;
-    }
-
-    .tier-btn.active {
-      background: var(--bg-elevated);
-      color: var(--text-primary);
-      border: 1px solid var(--border-strong);
-    }
-
-    .verdict-box {
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .verdict-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .verdict-badge {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      padding: 4px 10px;
+      letter-spacing: 0.04em;
+      padding: 3px 9px;
       border-radius: 6px;
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: var(--text-bright);
     }
 
-    .burnoff-label {
-      font-size: 12px;
-      color: var(--text-secondary);
+    .verdict-headline {
+      font-size: 2.65rem;
+      font-weight: 800;
+      line-height: 1.09;
+      letter-spacing: -0.03em;
+      color: var(--text-bright);
+      margin-bottom: 12px;
+      text-shadow: 0 2px 18px rgba(7, 14, 28, 0.72);
     }
 
-    .cab-advice {
-      font-size: 13px;
-      color: var(--text-primary);
-      margin: 0;
-      line-height: 1.5;
+    .verdict-headline.crimson { color: #fca5a5; }
+    .verdict-headline.amber { color: #fde68a; }
+
+    .verdict-sub {
+      font-size: 1.05rem;
+      color: #e2e8f0;
+      font-weight: 500;
+      margin-bottom: 20px;
+      max-width: 630px;
+      text-shadow: 0 1px 12px rgba(7, 14, 28, 0.75);
     }
 
-    /* Hero Right: Chart & Polly */
-    .hero-right {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .chart-panel {
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .panel-head-inline {
-      display: flex;
+    /* Single Relaxed Inline Stat Strip */
+    .inline-stat-strip {
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
+      flex-wrap: wrap;
       gap: 10px;
+      padding: 8px 15px;
+      background: rgba(11, 22, 40, 0.76);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      color: var(--text-bright);
     }
 
-    .panel-title-sm {
-      font-size: 12px;
+    .inline-stat-item {
       font-weight: 600;
-      color: var(--text-primary);
-      margin: 0;
+      white-space: nowrap;
     }
 
-    .panel-meta-sm {
-      font-size: 11px;
-      color: var(--text-muted);
+    .inline-stat-sep {
+      color: var(--text-secondary);
+      user-select: none;
     }
 
-    .svg-wrap {
+    /* 16-Bit Pixel-Art Winter Airport Diorama inside Hero Window */
+    .pixel-horizon-wrap {
+      position: relative;
+      z-index: 3;
       width: 100%;
-      overflow: hidden;
+      line-height: 0;
+      margin-top: 6px;
     }
 
-    .svg-wrap svg {
+    .pixel-horizon-svg {
       width: 100%;
-      height: auto;
+      height: 138px;
       display: block;
     }
 
-    .polly-panel {
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    @keyframes pixelStarTwinkle {
+      0%, 100% { opacity: 0.92; }
+      50% { opacity: 0.25; }
     }
 
-    .polly-audio {
-      width: 100%;
-      height: 36px;
-      border-radius: 8px;
-      outline: none;
+    .pixel-star-1 {
+      animation: pixelStarTwinkle 3.2s steps(2, end) infinite;
     }
 
-    .polly-caption {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin: 0;
+    .pixel-star-2 {
+      animation: pixelStarTwinkle 4.4s steps(2, end) infinite 1.1s;
     }
 
-    /* 2-Column Workspace Grid */
-    .workspace-grid {
-      display: grid;
-      grid-template-columns: 58fr 42fr;
-      gap: 20px;
-      align-items: start;
+    @keyframes pixelRadarSweep {
+      0%, 32% { transform: scaleX(1); }
+      33%, 65% { transform: scaleX(0.35); }
+      66%, 100% { transform: scaleX(-1); }
     }
 
-    .col-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
+    .atc-pixel-radar {
+      transform-origin: 147px 10px;
+      animation: pixelRadarSweep 2.4s steps(1, end) infinite;
     }
 
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-card);
-      padding: 18px;
+    @keyframes glideApproach {
+      0% { transform: translate(0px, 0px); }
+      50% { transform: translate(-8px, 2px); }
+      100% { transform: translate(0px, 0px); }
+    }
+
+    .approach-plane-group {
+      transition: opacity 0.4s ease;
+      animation: glideApproach 9s ease-in-out infinite;
+    }
+
+    /* Departure Window Cards Strip Directly Below Hero Card */
+    .below-hero-controls {
+      margin-top: 18px;
+      padding: 18px 22px;
+      background: rgba(19, 34, 58, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
       display: flex;
       flex-direction: column;
       gap: 14px;
+      box-shadow: 0 10px 28px rgba(4, 10, 22, 0.32);
     }
 
-    .card-header {
+    .controls-top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .window-section-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--text-bright);
+      letter-spacing: -0.01em;
+    }
+
+    .slider-time-badge {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--ice-blue);
+      background: rgba(56, 189, 248, 0.12);
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      white-space: nowrap;
+    }
+
+    /* 4 Clickable Horizontal Departure Window Cards */
+    .window-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .window-card {
+      appearance: none;
+      text-align: left;
+      background: rgba(11, 22, 40, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 11px;
+      padding: 11px 13px;
+      cursor: pointer;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      transition: all 0.16s ease;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .window-card:hover {
+      background: rgba(24, 43, 73, 0.92);
+      border-color: rgba(56, 189, 248, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .window-card.active {
+      background: rgba(24, 45, 78, 0.98);
+      border-color: var(--ice-blue);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 6px 16px rgba(3, 8, 20, 0.4);
+    }
+
+    .window-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .window-card-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text-bright);
+    }
+
+    .window-card-utc {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--text-secondary);
+    }
+
+    .window-card-body {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .window-card-vis {
+      font-family: var(--font-mono);
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text-bright);
+    }
+
+    .window-card-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .window-card-tag.tag-clear {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .window-card-tag.tag-hazy {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.38);
+    }
+
+    .window-card-tag.tag-foggy {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.42);
+    }
+
+    .best-window-pill {
+      display: inline-block;
+      align-self: flex-start;
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .controls-right-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .plane-pills {
+      display: inline-flex;
+      background: rgba(11, 22, 40, 0.85);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .plane-pill {
+      appearance: none;
+      border: none;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      padding: 5px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .plane-pill:hover {
+      color: var(--text-bright);
+    }
+
+    .plane-pill.active {
+      background: var(--text-bright);
+      color: #0f172a;
+    }
+
+    .voice-toggle-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: rgba(11, 22, 40, 0.85);
+      color: var(--text-bright);
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 0.79rem;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.14s ease;
+    }
+
+    .voice-toggle-btn:hover {
+      border-color: var(--ice-blue);
+    }
+
+    .voice-drawer {
+      display: none;
+      width: 100%;
+      margin-top: 4px;
+      padding: 10px 14px;
+      background: #0b1628;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+
+    .voice-drawer.open {
+      display: block;
+    }
+
+    .voice-drawer audio {
+      width: 100%;
+      height: 34px;
+      margin-bottom: 4px;
+    }
+
+    .voice-note {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    /* Below-Horizon Ground Section */
+    .ground-section {
+      position: relative;
+      z-index: 2;
+      padding: 36px 0 68px;
+    }
+
+    .section-card {
+      background: var(--card-surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 12px 32px rgba(4, 10, 22, 0.35);
+      margin-bottom: 24px;
+    }
+
+    .card-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
       gap: 12px;
+    }
+
+    .chai-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pixel-chai-svg {
+      flex-shrink: 0;
+      background: #0b1628;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 3px;
     }
 
     .card-title {
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      color: var(--text-primary);
-      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 800;
+      color: var(--text-bright);
     }
 
     .card-subtitle {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    /* Map */
-    .map-container {
-      position: relative;
-      height: 360px;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--border-sub);
-      background: #08090b;
-    }
-
-    #radar-map {
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-    }
-
-    .map-hud {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      z-index: 500;
-      background: rgba(9, 10, 12, 0.82);
-      backdrop-filter: blur(8px);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 8px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 11px;
-      color: var(--text-secondary);
-      pointer-events: none;
-    }
-
-    .map-hud-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .map-hud-val {
-      color: var(--text-primary);
-      font-weight: 600;
-    }
-
-    /* TAF Timeline */
-    .taf-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 10px;
-    }
-
-    .taf-block {
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .taf-window {
-      font-size: 11px;
+      font-size: 0.84rem;
       color: var(--text-secondary);
     }
 
-    .taf-kind {
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-      text-transform: uppercase;
-    }
-
-    .taf-vis-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 2px;
-    }
-
-    .taf-vis {
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    /* Raw ICAO Dispatch */
-    .raw-block {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .raw-item {
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .raw-label {
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-      text-transform: uppercase;
-    }
-
-    .raw-code {
-      font-size: 12px;
-      color: var(--text-primary);
-      word-break: break-word;
-      white-space: pre-wrap;
-      margin: 0;
-      line-height: 1.5;
-    }
-
-    /* Form */
     .watch-form {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .form-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      grid-template-columns: 1fr 1.2fr auto;
+      gap: 12px;
+      align-items: center;
     }
 
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .field-label {
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--text-secondary);
-    }
-
-    .input, .select {
+    .input-field {
       width: 100%;
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-      padding: 9px 11px;
-      color: var(--text-primary);
-      font-family: inherit;
-      font-size: 13px;
-      outline: none;
-      transition: border-color var(--transition);
+      font-family: var(--font-sans);
+      font-size: 0.88rem;
+      padding: 10px 13px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--text-bright);
+      background: #0b1628;
     }
 
-    .input:focus, .select:focus {
-      border-color: var(--border-strong);
+    .input-field::placeholder {
+      color: var(--text-muted);
     }
 
-    .btn-full {
-      width: 100%;
-      padding: 10px 14px;
+    .input-field:focus {
+      outline: 2px solid var(--ice-blue);
+      background: #0e1c33;
+    }
+
+    .arm-btn {
+      appearance: none;
+      border: 1px solid #f8fafc;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: var(--font-sans);
+      font-weight: 800;
+      font-size: 0.88rem;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease;
+    }
+
+    .arm-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .watch-feedback {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--ice-blue);
+      margin-top: 8px;
+      min-height: 1.1em;
     }
 
     .watches-list {
+      margin-top: 10px;
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
       gap: 8px;
-      margin-top: 4px;
     }
 
-    .watch-row {
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-      padding: 10px 12px;
+    .watch-chip {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      background: #0b1628;
+      border: 1px solid var(--line);
+      color: var(--text-bright);
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+
+    /* Collapsible Bottom Accordion */
+    .accordion-card {
+      background: var(--card-surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(4, 10, 22, 0.35);
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      appearance: none;
+      background: var(--card-surface);
+      border: none;
+      padding: 16px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      font-family: var(--font-sans);
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text-bright);
+      cursor: pointer;
+      text-align: left;
     }
 
-    .watch-info {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
+    .accordion-trigger:hover {
+      background: var(--card-hover);
     }
 
-    .watch-flight {
-      font-size: 13px;
+    .accordion-badge {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
       font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .watch-meta {
-      font-size: 11px;
-      color: var(--text-muted);
+      color: var(--ice-blue);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 4px 10px;
+      border-radius: 6px;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
-    /* AWS Pipeline & Audit Trace */
-    .pipeline-steps {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+    .accordion-body {
+      display: none;
+      border-top: 1px solid var(--line);
+      padding: 20px 22px;
+      background: #0e1b30;
+    }
+
+    .accordion-body.open {
+      display: block;
+    }
+
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 12px;
+      flex-wrap: wrap;
     }
 
-    .pipeline-pill {
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: 8px;
-      padding: 8px 8px;
-      text-align: center;
-      font-size: 11px;
-      font-weight: 600;
+    .tab-bar-left {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #0b1628;
       color: var(--text-secondary);
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
     }
 
-    .pipeline-step-num {
-      font-size: 10px;
-      color: var(--text-muted);
+    .tab-btn.active {
+      background: var(--text-bright);
+      color: #0f172a;
+      border-color: var(--text-bright);
     }
 
-    .audit-meta-grid {
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    .radar-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
     }
 
-    .audit-stat {
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: var(--radius-sub);
-      padding: 9px 12px;
+    .radar-map-box {
+      width: 100%;
+      height: 280px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+    }
+
+    .leaflet-tile-pane {
+      filter: invert(92%) hue-rotate(185deg) brightness(90%) contrast(92%);
+    }
+
+    .radar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+
+    .taf-list {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 8px;
+      margin-bottom: 14px;
     }
 
-    .audit-stat-val {
-      font-size: 12px;
+    .taf-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #0b1628;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-main);
+    }
+
+    .raw-dispatch {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      background: #07101f;
+      color: #cbd5e1;
+      border: 1px solid var(--line);
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+
+    .aws-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .aws-box {
+      padding: 12px 14px;
+      background: #0b1628;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .aws-key {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .aws-val {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
       font-weight: 600;
-      color: var(--text-primary);
+      color: var(--text-bright);
       word-break: break-all;
     }
 
-    .history-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 240px;
-      overflow-y: auto;
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-main);
     }
 
-    .history-row {
-      background: var(--bg-sub);
-      border: 1px solid var(--border-sub);
-      border-radius: 8px;
-      padding: 8px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 12px;
+    .history-table th,
+    .history-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
     }
 
-    .history-time {
+    .history-table th {
       color: var(--text-secondary);
-      font-size: 11px;
     }
 
-    .empty-state {
-      font-size: 12px;
-      color: var(--text-muted);
-      padding: 10px 0;
-    }
-
-    /* Leaflet dark overrides */
-    .leaflet-container {
-      background: #08090b;
-      font-family: 'Inter', sans-serif;
-    }
-
-    .leaflet-tooltip {
-      background: rgba(9, 10, 12, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #f3f4f6;
-      border-radius: 6px;
-      font-size: 11px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-    }
-
-    @media (max-width: 1100px) {
-      .hub-strip {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-      .hero-card {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 1024px) {
-      .workspace-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .app-shell {
-        padding: 14px;
-      }
-      .hub-strip {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .form-grid, .pipeline-steps, .audit-meta-grid {
-        grid-template-columns: 1fr;
-      }
-      .rvr-value {
-        font-size: 32px;
-      }
+    @media (max-width: 880px) {
+      .top-nav { flex-wrap: wrap; }
+      .city-pills { flex-wrap: wrap; }
+      .window-cards-grid { grid-template-columns: repeat(2, 1fr); }
+      .radar-grid, .watch-form, .aws-grid { grid-template-columns: 1fr; }
+      .verdict-headline { font-size: 2rem; }
+      .hero-calm-body { padding: 26px 22px 14px; }
     }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Header Bar -->
-    <header class="header-bar">
-      <div class="brand-group">
-        <div class="brand-mark">
-          <div class="brand-icon">FG</div>
-          <h1 class="brand-title">FogGate</h1>
-        </div>
-        <span class="brand-subtitle">North India CAT-III Fog Operations</span>
-        <div class="telemetry-strip" id="telemetry-strip">
-          <span class="telemetry-chip"><span class="status-dot" id="dot-ddb"></span>DynamoDB</span>
-          <span class="telemetry-chip"><span class="status-dot" id="dot-region"></span>ap-southeast-2</span>
-          <span class="telemetry-chip"><span class="status-dot" id="dot-polly"></span>Aditi Polly</span>
-          <span class="telemetry-chip"><span class="status-dot" id="dot-sched"></span>15m Schedule</span>
-        </div>
-      </div>
-      <div class="header-actions">
-        <button type="button" class="btn-replay" id="btn-replay">Replay Jan 14 2024 DEL Blackout</button>
-        <button type="button" class="btn-primary" id="btn-refresh">Refresh Live Feeds</button>
-      </div>
-    </header>
+  <!-- Fixed Full-Page Subtle Pixel Snow & Bottom Stepped Winter Snow Ridge -->
+  <canvas id="bgSnowCanvas" aria-hidden="true"></canvas>
 
-    <!-- Historical Replay Banner -->
-    <div class="replay-banner" id="replay-banner">
-      <span>HISTORICAL REPLAY: Modeled on Jan 14, 2024 Delhi IGI CAT-IIIB Ground-Stop Event</span>
-      <span class="mono" id="replay-arn-badge">REPLAY SNAPSHOT</span>
-    </div>
+  <div class="sky-stage">
+    <!-- Subtle Crisp Pixel Snowflake SVGs in Upper Twilight Sky -->
+    <svg class="pixel-flake-svg" style="top: 76px; left: 6%;" width="18" height="18" viewBox="0 0 9 9" shape-rendering="crispEdges">
+      <rect x="4" y="0" width="1" height="9" fill="#93c5fd"/>
+      <rect x="0" y="4" width="9" height="1" fill="#93c5fd"/>
+      <rect x="2" y="2" width="1" height="1" fill="#e0f2fe"/>
+      <rect x="6" y="2" width="1" height="1" fill="#e0f2fe"/>
+      <rect x="2" y="6" width="1" height="1" fill="#e0f2fe"/>
+      <rect x="6" y="6" width="1" height="1" fill="#e0f2fe"/>
+    </svg>
+    <svg class="pixel-flake-svg" style="top: 124px; right: 7%;" width="18" height="18" viewBox="0 0 9 9" shape-rendering="crispEdges">
+      <rect x="4" y="0" width="1" height="9" fill="#93c5fd"/>
+      <rect x="0" y="4" width="9" height="1" fill="#93c5fd"/>
+      <rect x="2" y="2" width="1" height="1" fill="#e0f2fe"/>
+      <rect x="6" y="2" width="1" height="1" fill="#e0f2fe"/>
+      <rect x="2" y="6" width="1" height="1" fill="#e0f2fe"/>
+      <rect x="6" y="6" width="1" height="1" fill="#e0f2fe"/>
+    </svg>
 
-    <!-- Status Toast / Error Strip -->
-    <div class="toast-strip" id="toast-strip" role="status" aria-live="polite">
-      <span id="toast-message"></span>
-      <button type="button" class="toast-dismiss" id="toast-dismiss">Dismiss</button>
-    </div>
-
-    <!-- Hub Switcher Strip -->
-    <section class="hub-strip" id="hub-strip" aria-label="North India Airport Hubs"></section>
-
-    <!-- Hero Passenger Decision Card -->
-    <section class="hero-card" aria-label="Passenger Hold Decision Engine">
-      <div class="hero-left">
-        <div class="hero-header">
-          <div class="hero-title-group">
-            <span class="hero-kicker" id="hero-kicker">VIDP : INDIRA GANDHI INTL</span>
-            <h2 class="hero-airport-title" id="hero-title">New Delhi (DEL)</h2>
-          </div>
-          <span class="pill" id="hero-cat-pill">CAT_I</span>
+    <div class="container">
+      <!-- Single-Row Top Header (Zero Dots/Squares) -->
+      <header class="top-nav">
+        <div class="brand">
+          <span id="healthDot" style="display:none;"></span>
+          <span>FogGate</span>
         </div>
 
-        <div class="hero-metrics-row">
-          <div class="rvr-block">
-            <span class="metric-label">Runway Visibility (RVR)</span>
-            <span class="rvr-value mono tnum" id="hero-rvr">-- m</span>
-          </div>
-          <div class="sub-metrics">
-            <div class="sub-metric">
-              <span class="metric-label">Dew-Point Spread</span>
-              <span class="sub-metric-val mono tnum" id="hero-spread">-- C</span>
-            </div>
-            <div class="sub-metric">
-              <span class="metric-label">Surface Wind</span>
-              <span class="sub-metric-val mono tnum" id="hero-wind">-- kt</span>
-            </div>
-          </div>
-        </div>
+        <nav class="city-pills" id="city-pills" aria-label="North India Airports">
+          <span id="cityPills" style="display:none;"></span>
+          <button type="button" class="city-pill active" data-icao="VIDP">Delhi</button>
+          <button type="button" class="city-pill" data-icao="VICG">Chandigarh</button>
+          <button type="button" class="city-pill" data-icao="VIAR">Amritsar</button>
+          <button type="button" class="city-pill" data-icao="VILK">Lucknow</button>
+          <button type="button" class="city-pill" data-icao="VIJP">Jaipur</button>
+          <button type="button" class="city-pill" data-icao="VISR">Srinagar</button>
+        </nav>
 
-        <div class="tier-toggle" role="tablist" aria-label="Aircraft Capability Tier">
-          <button type="button" class="tier-btn active" id="tier-jet" data-tier="CAT_IIIB_JET">CAT-IIIB Jet</button>
-          <button type="button" class="tier-btn" id="tier-atr" data-tier="REGIONAL_ATR">Regional ATR-72</button>
+        <div class="nav-actions">
+          <button type="button" class="pill-btn replay-btn" id="btn-replay">Jan '24 Replay</button>
+          <button type="button" id="btnReplay" style="display:none;"></button>
         </div>
+      </header>
 
-        <div class="verdict-box">
-          <div class="verdict-top">
-            <span class="pill verdict-badge" id="verdict-badge">ON TIME</span>
-            <span class="burnoff-label tnum" id="burnoff-label">Est. Burn-Off: --</span>
-          </div>
-          <p class="cab-advice" id="cab-advice">Loading passenger hold advisory...</p>
-        </div>
+      <!-- Conditional Replay Banner -->
+      <div class="replay-banner" id="replay-banner">
+        <span id="replayBanner">Viewing Jan 14, 2024 Delhi Fog Blackout Replay</span>
+        <button type="button" class="replay-return-btn" id="btn-return-live">Return to Live Today</button>
+        <button type="button" id="btnReturnLive" style="display:none;"></button>
       </div>
 
-      <div class="hero-right">
-        <div class="chart-panel">
-          <div class="panel-head-inline">
-            <h3 class="panel-title-sm">12-Hour Visibility &amp; Solar Burn-Off</h3>
-            <span class="panel-meta-sm mono tnum" id="chart-max-label">Peak: -- m | CAT-I Min: 550 m</span>
-          </div>
-          <div class="svg-wrap" id="svg-chart-wrap"></div>
-        </div>
+      <!-- Airy Hero Winter Airport Window Card -->
+      <div class="hero-window-card" id="heroWindowCard">
+        <div class="window-illustration">
+          <!-- Genuine 3-Layer Semi-Transparent Moving Winter Fog Plumes -->
+          <canvas id="fogPlumeCanvas" width="960" height="360"></canvas>
 
-        <div class="polly-panel">
-          <div class="panel-head-inline">
-            <h3 class="panel-title-sm">Bilingual Voice Briefing (Polly Aditi)</h3>
-            <span class="panel-meta-sm mono" id="polly-status-tag">STANDBY</span>
-          </div>
-          <div id="polly-body">
-            <p class="polly-caption">Station has not transitioned into a fog alert state yet.</p>
+          <section class="hero-calm-body">
+            <!-- 1. Quiet Station Name -->
+            <div class="kicker-row">
+              <div class="kicker" id="hero-kicker"><span id="airportTitle">Delhi Airport</span></div>
+              <span class="verdict-pill-tag" id="action-strip-text"><span id="verdictPill">CLEAR SKIES</span></span>
+              <span id="action-strip" style="display:none;"></span>
+              <span id="action-strip-cat" style="display:none;">CAT-I</span>
+            </div>
+
+            <!-- 2. Big Unmistakable Headline -->
+            <h1 class="verdict-headline" id="verdict-headline"><span id="heroHeadline">You're good to leave on time.</span></h1>
+
+            <!-- 3. One Plain-English Advice Sentence -->
+            <p class="verdict-sub" id="verdict-sub">
+              <span id="heroAdvice">Visibility is 2.3 km across Delhi airport. Takeoffs and landings are running smoothly.</span>
+            </p>
+
+            <!-- 4. One Clean Relaxed Inline Stat Strip -->
+            <div class="inline-stat-strip" aria-label="Current runway weather">
+              <span class="inline-stat-item"><span id="metric-vis"><span id="metricVis">2.3 km</span></span> visibility</span>
+              <span class="inline-stat-sep">&middot;</span>
+              <span class="inline-stat-item"><span id="metric-temp"><span id="metricTemp">11 C</span></span></span>
+              <span class="inline-stat-sep">&middot;</span>
+              <span class="inline-stat-item"><span id="metric-wind"><span id="metricWind">5 kt</span></span> wind</span>
+            </div>
+
+            <!-- Null-safe hidden notes for JS compatibility -->
+            <div style="display:none;">
+              <span id="metric-vis-note"><span id="metricVisNote"></span></span>
+              <span id="metric-temp-note"><span id="metricDewNote"></span></span>
+              <span id="metric-wind-note"><span id="metricWindNote"></span></span>
+              <button type="button" id="btn-scroll-alert"><span id="btnScrollAlert"></span></button>
+            </div>
+          </section>
+
+          <!-- Elevated 16-Bit Pixel-Art Winter Airport Diorama -->
+          <div class="pixel-horizon-wrap">
+            <svg class="pixel-horizon-svg" viewBox="0 0 360 54" preserveAspectRatio="none" shape-rendering="crispEdges" aria-label="16-bit pixel art winter airport diorama">
+              <!-- Stepped Pixel Crescent Moon (Upper Right Sky) -->
+              <g id="pixelNightSky">
+                <rect x="314" y="4" width="6" height="1" fill="#fde68a"/>
+                <rect x="312" y="5" width="9" height="2" fill="#fde68a"/>
+                <rect x="311" y="7" width="6" height="4" fill="#fde68a"/>
+                <rect x="312" y="11" width="9" height="2" fill="#fde68a"/>
+                <rect x="314" y="13" width="6" height="1" fill="#fde68a"/>
+                <!-- Crisp Twinkling 2px Pixel Stars -->
+                <rect class="pixel-star-1" x="38" y="6" width="2" height="2" fill="#e0f2fe"/>
+                <rect class="pixel-star-2" x="112" y="4" width="2" height="2" fill="#bae6fd"/>
+                <rect class="pixel-star-1" x="196" y="7" width="2" height="2" fill="#e0f2fe"/>
+                <rect class="pixel-star-2" x="268" y="5" width="2" height="2" fill="#bae6fd"/>
+              </g>
+
+              <!-- Distant Pixel Plane on Gentle Glide Approach (Visible when vis >= 800m) -->
+              <g id="pixelApproachPlane" class="approach-plane-group">
+                <rect x="272" y="15" width="14" height="2" fill="#e2e8f0"/>
+                <rect x="269" y="16" width="4" height="1" fill="#cbd5e1"/>
+                <rect x="283" y="12" width="3" height="3" fill="#38bdf8"/>
+                <rect x="276" y="17" width="5" height="1" fill="#94a3b8"/>
+                <rect x="270" y="16" width="1" height="1" fill="#fbbf24"/>
+              </g>
+
+              <!-- Far Stepped Winter Pine & Ridge Silhouette -->
+              <rect x="0" y="36" width="360" height="18" fill="#0f1f3a"/>
+              <rect x="12" y="33" width="92" height="3" fill="#0f1f3a"/>
+              <rect x="214" y="32" width="124" height="4" fill="#0f1f3a"/>
+
+              <!-- Mid Stepped Frost Ridge -->
+              <rect x="0" y="40" width="360" height="14" fill="#152949"/>
+              <rect x="34" y="37" width="148" height="3" fill="#152949"/>
+              <rect x="236" y="37" width="96" height="3" fill="#152949"/>
+
+              <!-- Crisp Pixel-Art Passenger Terminal Building (Left-Center) with Warm Amber Gate Windows -->
+              <rect x="26" y="29" width="84" height="13" fill="#1b3358"/>
+              <!-- Stepped Terminal Roof Truss -->
+              <rect x="22" y="27" width="92" height="2" fill="#334155"/>
+              <rect x="30" y="25" width="76" height="2" fill="#1e293b"/>
+              <!-- Warm Amber Terminal Gate Windows (#fbbf24) -->
+              <rect x="32" y="32" width="8" height="4" fill="#fbbf24"/>
+              <rect x="44" y="32" width="8" height="4" fill="#fbbf24"/>
+              <rect x="56" y="32" width="8" height="4" fill="#fbbf24"/>
+              <rect x="68" y="32" width="8" height="4" fill="#fbbf24"/>
+              <rect x="80" y="32" width="8" height="4" fill="#fbbf24"/>
+              <rect x="92" y="32" width="8" height="4" fill="#fbbf24"/>
+              <!-- Jetway Boarding Bridge Silhouette -->
+              <rect x="110" y="35" width="14" height="3" fill="#334155"/>
+              <rect x="118" y="38" width="2" height="4" fill="#1e293b"/>
+
+              <!-- Pixel-Art Air Traffic Control Tower with Rotating Horizontal Pixel Radar -->
+              <rect x="142" y="18" width="10" height="24" fill="#1e3a5f"/>
+              <rect x="144" y="21" width="6" height="19" fill="#0f2342"/>
+              <rect x="139" y="13" width="16" height="5" fill="#0b1628"/>
+              <rect x="137" y="12" width="20" height="1" fill="#475569"/>
+              <!-- Warm Amber ATC Cab Windows -->
+              <rect x="141" y="14" width="12" height="3" fill="#fbbf24"/>
+              <rect x="146" y="14" width="2" height="3" fill="#0b1628"/>
+              <!-- Radar Pedestal & Animated Rotating Horizontal Pixel Radar Bar -->
+              <rect x="146" y="10" width="2" height="2" fill="#64748b"/>
+              <g class="atc-pixel-radar">
+                <rect x="142" y="8" width="10" height="2" fill="#cbd5e1"/>
+                <rect x="141" y="7" width="2" height="2" fill="#e2e8f0"/>
+                <rect x="151" y="7" width="2" height="2" fill="#e2e8f0"/>
+              </g>
+
+              <!-- Pixel Runway Apron Strip & Crisp Threshold Centerline Blocks -->
+              <rect x="18" y="42" width="324" height="6" fill="#0a1324"/>
+              <rect x="34" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="58" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="82" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="106" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="130" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="154" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="178" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="202" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="226" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="250" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="274" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <rect x="298" y="44" width="10" height="1" fill="#cbd5e1"/>
+              <!-- Crisp Pixel Runway Edge Markers (No Glow) -->
+              <rect x="48" y="42" width="2" height="1" fill="#fbbf24"/>
+              <rect x="96" y="42" width="2" height="1" fill="#fbbf24"/>
+              <rect x="144" y="42" width="2" height="1" fill="#fbbf24"/>
+              <rect x="192" y="42" width="2" height="1" fill="#fbbf24"/>
+              <rect x="240" y="42" width="2" height="1" fill="#fbbf24"/>
+              <rect x="288" y="42" width="2" height="1" fill="#fbbf24"/>
+
+              <!-- Crisp Pixel-Art Commercial Jet Parked/Ready on Runway -->
+              <rect x="182" y="32" width="44" height="6" fill="#e2e8f0"/>
+              <rect x="176" y="34" width="6" height="3" fill="#e2e8f0"/>
+              <rect x="179" y="33" width="5" height="2" fill="#0b1628"/>
+              <rect x="184" y="37" width="40" height="2" fill="#94a3b8"/>
+              <!-- Warm Lit Cabin Windows -->
+              <rect x="188" y="34" width="2" height="1" fill="#fde68a"/>
+              <rect x="192" y="34" width="2" height="1" fill="#fde68a"/>
+              <rect x="196" y="34" width="2" height="1" fill="#fde68a"/>
+              <rect x="200" y="34" width="2" height="1" fill="#fde68a"/>
+              <rect x="204" y="34" width="2" height="1" fill="#fde68a"/>
+              <rect x="208" y="34" width="2" height="1" fill="#fde68a"/>
+              <rect x="212" y="34" width="2" height="1" fill="#fde68a"/>
+              <!-- Tail Fin -->
+              <rect x="220" y="22" width="8" height="10" fill="#38bdf8"/>
+              <rect x="218" y="25" width="2" height="7" fill="#0284c7"/>
+              <!-- Swept Wing, Engine Pod & Landing Gear -->
+              <rect x="194" y="37" width="16" height="2" fill="#475569"/>
+              <rect x="198" y="39" width="6" height="3" fill="#1e293b"/>
+              <rect x="182" y="39" width="2" height="3" fill="#334155"/>
+
+              <!-- Pixel-Art Striped Wind Sock on Mast (Right of Jet) -->
+              <rect x="262" y="29" width="1" height="13" fill="#94a3b8"/>
+              <rect x="263" y="30" width="3" height="3" fill="#f97316"/>
+              <rect x="266" y="30" width="3" height="3" fill="#f8fafc"/>
+              <rect x="269" y="31" width="3" height="2" fill="#f97316"/>
+              <rect x="272" y="31" width="2" height="2" fill="#f8fafc"/>
+
+              <!-- Stepped Pixel Snowdrifts Foregrounding the Bottom Edge -->
+              <rect x="0" y="48" width="360" height="6" fill="#1e3a5f"/>
+              <rect x="0" y="47" width="68" height="2" fill="#cbd5e1"/>
+              <rect x="14" y="46" width="36" height="1" fill="#e2e8f0"/>
+              <rect x="92" y="47" width="84" height="2" fill="#94a3b8"/>
+              <rect x="116" y="46" width="42" height="1" fill="#cbd5e1"/>
+              <rect x="208" y="47" width="96" height="2" fill="#cbd5e1"/>
+              <rect x="234" y="46" width="52" height="1" fill="#e2e8f0"/>
+              <rect x="314" y="47" width="46" height="2" fill="#94a3b8"/>
+              <rect x="0" y="51" width="360" height="3" fill="#0b1628"/>
+            </svg>
           </div>
         </div>
       </div>
-    </section>
 
-    <!-- 2-Column Workspace Grid -->
-    <div class="workspace-grid">
-      <!-- Left Column (58%) -->
-      <div class="col-stack">
-        <!-- Live Radar & Visibility Zone Map -->
-        <section class="card">
-          <div class="card-header">
-            <h3 class="card-title">Live Radar &amp; Visibility Zone Map</h3>
-            <span class="card-subtitle mono tnum" id="map-coords-label">-- , --</span>
-          </div>
-          <div class="map-container">
-            <div id="radar-map"></div>
-            <div class="map-hud" id="map-hud">
-              <div class="map-hud-row">
-                <span>OpenSky:</span>
-                <span class="map-hud-val mono" id="hud-opensky-status">--</span>
-              </div>
-              <div class="map-hud-row">
-                <span>Total Aircraft:</span>
-                <span class="map-hud-val mono tnum" id="hud-total-ac">0</span>
-              </div>
-              <div class="map-hud-row">
-                <span>Low-Alt (&lt;1500m):</span>
-                <span class="map-hud-val mono tnum" id="hud-low-ac">0</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 24-Hour ICAO TAF Forecast Timeline -->
-        <section class="card">
-          <div class="card-header">
-            <h3 class="card-title">24-Hour ICAO TAF Forecast Timeline</h3>
-            <span class="card-subtitle">BECMG / TEMPO Intervals</span>
-          </div>
-          <div class="taf-grid" id="taf-grid">
-            <div class="empty-state">No TAF forecast blocks available.</div>
-          </div>
-        </section>
-
-        <!-- Raw ICAO Dispatch Block -->
-        <section class="card">
-          <div class="card-header">
-            <h3 class="card-title">Raw ICAO Dispatch Block</h3>
-            <span class="card-subtitle mono" id="raw-captured-iso">--</span>
-          </div>
-          <div class="raw-block">
-            <div class="raw-item">
-              <span class="raw-label">METAR</span>
-              <pre class="raw-code mono" id="raw-metar">--</pre>
-            </div>
-            <div class="raw-item">
-              <span class="raw-label">TAF</span>
-              <pre class="raw-code mono" id="raw-taf">--</pre>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <!-- Right Column (42%) -->
-      <div class="col-stack">
-        <!-- Arm Flight Watch Card -->
-        <section class="card">
-          <div class="card-header">
-            <h3 class="card-title">Arm Flight Watch</h3>
-            <span class="card-subtitle">Idempotent Transition Alerts</span>
-          </div>
-          <form class="watch-form" id="watch-form">
-            <div class="form-grid">
-              <div class="field">
-                <label class="field-label" for="watch-icao">Airport Hub</label>
-                <select class="select mono" id="watch-icao" name="icao">
-                  <option value="VIDP">DEL (VIDP)</option>
-                  <option value="VICG">IXC (VICG)</option>
-                  <option value="VIAR">ATQ (VIAR)</option>
-                  <option value="VILK">LKO (VILK)</option>
-                  <option value="VIJP">JAI (VIJP)</option>
-                  <option value="VISR">SXR (VISR)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="field-label" for="watch-flight">Flight Number</label>
-                <input class="input mono" id="watch-flight" name="flight_number" type="text" value="6E-204" required>
-              </div>
-            </div>
-            <div class="form-grid">
-              <div class="field">
-                <label class="field-label" for="watch-tier">Aircraft Tier</label>
-                <select class="select" id="watch-tier" name="aircraft_tier">
-                  <option value="CAT_IIIB_JET">CAT-IIIB Jet</option>
-                  <option value="REGIONAL_ATR">Regional ATR-72</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="field-label" for="watch-contact">Passenger Contact</label>
-                <input class="input" id="watch-contact" name="passenger_contact" type="text" value="traveler@example.com" required>
-              </div>
-            </div>
-            <button type="submit" class="btn-primary btn-full" id="btn-arm-watch">Arm Flight Watch</button>
-          </form>
-
-          <div class="panel-head-inline" style="margin-top: 6px;">
-            <span class="panel-title-sm">Active Flight Watches</span>
-            <span class="panel-meta-sm mono tnum" id="watches-count">0 watches</span>
-          </div>
-          <div class="watches-list" id="watches-list">
-            <div class="empty-state">No active flight watches armed.</div>
-          </div>
-        </section>
-
-        <!-- AWS Pipeline & Audit Trace Card -->
-        <section class="card">
-          <div class="card-header">
-            <h3 class="card-title">AWS Pipeline &amp; Audit Trace</h3>
-            <span class="card-subtitle mono" id="sfn-status-label">READY</span>
+      <!-- 4 Clickable "When is your flight?" Departure Window Cards Strip -->
+      <div class="below-hero-controls">
+        <div class="controls-top-bar">
+          <div class="window-section-label">
+            <span class="slider-title">When is your flight?</span>
+            <span class="slider-time-badge" id="slider-badge"><span id="scrubberLabel">Right Now</span></span>
           </div>
 
-          <div class="pipeline-steps">
-            <div class="pipeline-pill">
-              <span class="pipeline-step-num">01</span>
-              <span>EventBridge 15m</span>
+          <div class="controls-right-group">
+            <div class="plane-pills" aria-label="Aircraft type">
+              <button type="button" class="plane-pill active" id="plane-jet"><span id="tierJet">Regular Flight</span></button>
+              <button type="button" class="plane-pill" id="plane-regional"><span id="tierRegional">Small Plane</span></button>
             </div>
-            <div class="pipeline-pill">
-              <span class="pipeline-step-num">02</span>
-              <span>SQS</span>
-            </div>
-            <div class="pipeline-pill">
-              <span class="pipeline-step-num">03</span>
-              <span>DynamoDB Epoch</span>
-            </div>
-            <div class="pipeline-pill">
-              <span class="pipeline-step-num">04</span>
-              <span>Step Functions -&gt; Polly S3</span>
-            </div>
-          </div>
 
-          <div class="audit-meta-grid">
-            <div class="audit-stat">
-              <span class="metric-label">State Epoch</span>
-              <span class="audit-stat-val mono tnum" id="audit-epoch">--</span>
-            </div>
-            <div class="audit-stat">
-              <span class="metric-label">CAT Transition</span>
-              <span class="audit-stat-val mono" id="audit-transition">--</span>
-            </div>
+            <button type="button" class="voice-toggle-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Voice Briefing</span></button>
           </div>
+        </div>
 
-          <div class="audit-stat">
-            <span class="metric-label">Step Functions Execution ARN</span>
-            <span class="audit-stat-val mono" id="audit-sfn-arn">None triggered for current epoch</span>
-          </div>
+        <!-- 4 Horizontal Clickable Departure Window Cards -->
+        <div class="window-cards-grid" id="windowCards" role="radiogroup" aria-label="Departure time window"></div>
 
-          <div class="panel-head-inline">
-            <span class="panel-title-sm">Chronological Delta History</span>
-            <span class="panel-meta-sm mono tnum" id="history-count">0 entries</span>
+        <div class="voice-drawer" id="voice-drawer">
+          <div id="voiceDrawer">
+            <audio controls id="polly-audio" style="display: none;"></audio>
+            <audio id="pollyAudio" style="display:none;"></audio>
+            <div class="voice-note" id="polly-note"><span id="voiceNote">Voice alerts generate during heavy fog transitions.</span></div>
           </div>
-          <div class="history-list" id="history-list">
-            <div class="empty-state">No historical state deltas recorded yet.</div>
-          </div>
-        </section>
+        </div>
       </div>
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script>
-    (function () {
-      'use strict';
+  <!-- Spacious Ground Section -->
+  <main class="ground-section">
+    <div class="container">
+      <!-- Morning Flight Alert Card -->
+      <section class="section-card" id="alert-card">
+        <div id="alertSection">
+          <div class="card-header-row">
+            <div class="chai-title-group">
+              <!-- Crisp 32x32 Pixel-Art Steaming Winter Chai/Cocoa Mug -->
+              <svg class="pixel-chai-svg" width="32" height="32" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                <rect x="6" y="2" width="1" height="2" fill="#bae6fd"/>
+                <rect x="9" y="1" width="1" height="2" fill="#e0f2fe"/>
+                <rect x="7" y="4" width="1" height="1" fill="#e0f2fe"/>
+                <rect x="4" y="6" width="7" height="1" fill="#fde68a"/>
+                <rect x="4" y="7" width="7" height="6" fill="#d97706"/>
+                <rect x="5" y="8" width="5" height="1" fill="#fef3c7"/>
+                <rect x="5" y="10" width="5" height="2" fill="#b45309"/>
+                <rect x="11" y="7" width="2" height="1" fill="#f59e0b"/>
+                <rect x="12" y="8" width="1" height="3" fill="#f59e0b"/>
+                <rect x="11" y="11" width="2" height="1" fill="#f59e0b"/>
+                <rect x="3" y="13" width="9" height="1" fill="#94a3b8"/>
+              </svg>
+              <div>
+                <h2 class="card-title">Morning Flight Alert</h2>
+                <p class="card-subtitle">Get notified if runway visibility drops below takeoff minimums before you book your cab.</p>
+              </div>
+            </div>
+            <span class="accordion-badge" id="watch-airport-badge">VIDP / DELHI</span>
+          </div>
 
-      const HUB_FALLBACKS = [
-        { icao: 'VIDP', iata: 'DEL', city: 'New Delhi', name: 'Indira Gandhi Intl', lat: 28.5562, lon: 77.1000 },
-        { icao: 'VICG', iata: 'IXC', city: 'Chandigarh', name: 'Shaheed Bhagat Singh Intl', lat: 30.6735, lon: 76.7885 },
-        { icao: 'VIAR', iata: 'ATQ', city: 'Amritsar', name: 'Sri Guru Ram Dass Jee Intl', lat: 31.7096, lon: 74.7973 },
-        { icao: 'VILK', iata: 'LKO', city: 'Lucknow', name: 'Chaudhary Charan Singh Intl', lat: 26.7606, lon: 80.8893 },
-        { icao: 'VIJP', iata: 'JAI', city: 'Jaipur', name: 'Jaipur Intl', lat: 26.8242, lon: 75.8122 },
-        { icao: 'VISR', iata: 'SXR', city: 'Srinagar', name: 'Sheikh ul-Alam Intl', lat: 33.9871, lon: 74.7742 }
+          <form class="watch-form" id="watch-form">
+            <span id="watchForm" style="display:none;"></span>
+            <input type="text" class="input-field" id="watch-flight" placeholder="Flight # (e.g. 6E-204)" required />
+            <input type="text" id="inputFlight" style="display:none;" />
+            <input type="text" class="input-field" id="watch-contact" placeholder="Email or WhatsApp #" required />
+            <input type="text" id="inputContact" style="display:none;" />
+            <button type="submit" class="arm-btn" id="btn-arm-watch">Arm Flight Alert</button>
+          </form>
+
+          <div class="watch-feedback" id="watchFeedback"></div>
+          <div class="watches-list" id="watches-list"></div>
+          <div id="watchesList" style="display:none;"></div>
+        </div>
+      </section>
+
+      <!-- Collapsible Bottom Accordion for Pilots & Judges -->
+      <section class="accordion-card">
+        <button type="button" class="accordion-trigger" id="accordion-trigger" aria-expanded="false">
+          <span id="accordionBtn">Aviation Radar &amp; AWS System Details</span>
+          <span class="accordion-badge" id="accordion-chevron"><span id="accordionStateText">Show Details +</span></span>
+        </button>
+
+        <div class="accordion-body" id="accordion-body">
+          <div id="accordionBody">
+            <div class="tab-bar">
+              <div class="tab-bar-left">
+                <button type="button" class="tab-btn active" id="tabBtnRadar" data-tab="tab-radar">Live Radar &amp; 24h Forecast</button>
+                <button type="button" class="tab-btn" id="tabBtnAws" data-tab="tab-aws">AWS System Trace</button>
+              </div>
+              <div>
+                <button type="button" class="pill-btn" id="btn-refresh">Refresh Live</button>
+                <button type="button" id="btnRefresh" style="display:none;"></button>
+              </div>
+            </div>
+
+            <!-- Tab 1: Live Radar & 24h Forecast -->
+            <div class="tab-pane active" id="tab-radar">
+              <div id="paneRadar">
+                <div class="radar-grid">
+                  <div>
+                    <div id="radar-map" class="radar-map-box"></div>
+                    <div id="radarMap" style="display:none;"></div>
+                    <div class="radar-meta">
+                      <span id="opensky-count"><span id="openskyHeading">0 planes tracked nearby</span></span>
+                      <span id="opensky-status">OpenSky Live Feed</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="aws-key" style="margin-bottom: 8px;">24-HOUR TAF VISIBILITY WINDOWS</div>
+                    <div class="taf-list" id="taf-list"></div>
+                    <div id="tafList" style="display:none;"></div>
+                    <div class="aws-key" style="margin-bottom: 6px;">RAW METAR &amp; TAF DISPATCH</div>
+                    <pre class="raw-dispatch" id="raw-dispatch"><span id="rawBulletins">Loading station dispatch...</span></pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: AWS System Trace -->
+            <div class="tab-pane" id="tab-aws">
+              <div id="paneAws">
+                <div class="aws-grid">
+                  <div class="aws-box">
+                    <div class="aws-key">STATE EPOCH &amp; TRANSITION</div>
+                    <div class="aws-val" id="aws-transition"><span id="traceEpoch">--</span> <span id="traceTransition"></span></div>
+                  </div>
+                  <div class="aws-box">
+                    <div class="aws-key">STEP FUNCTIONS EXECUTION ARN</div>
+                    <div class="aws-val" id="aws-sfn"><span id="traceArn">--</span></div>
+                  </div>
+                  <div class="aws-box">
+                    <div class="aws-key">POLLY VOICE OBJECT KEY</div>
+                    <div class="aws-val" id="aws-polly"><span id="tracePolly">--</span></div>
+                  </div>
+                  <div class="aws-box">
+                    <div class="aws-key">BACKEND STORE &amp; REGION</div>
+                    <div class="aws-val" id="aws-backend">--</div>
+                  </div>
+                </div>
+
+                <div class="aws-key" style="margin-bottom: 8px;">CHRONOLOGICAL STATE TRANSITION HISTORY</div>
+                <table class="history-table">
+                  <thead>
+                    <tr>
+                      <th>Captured UTC</th>
+                      <th>Category</th>
+                      <th>Effective RVR</th>
+                      <th>Mode</th>
+                    </tr>
+                  </thead>
+                  <tbody id="history-tbody"></tbody>
+                </table>
+                <div id="historyList" style="display:none;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const state = {
+      currentIcao: 'VIDP',
+      planeMode: 'jet', // 'jet' | 'regional'
+      scrubIndex: 0,
+      airportData: null,
+      health: null,
+      map: null,
+      mapLayerGroup: null
+    };
+
+    let currentVisMeters = 2300;
+    let targetVisMeters = 2300;
+
+    const CITY_LABELS = {
+      VIDP: 'Delhi Airport',
+      VICG: 'Chandigarh Airport',
+      VIAR: 'Amritsar Airport',
+      VILK: 'Lucknow Airport',
+      VIJP: 'Jaipur Airport',
+      VISR: 'Srinagar Airport'
+    };
+
+    function formatCat(cat) {
+      return String(cat || 'CAT-I').replace(/_/g, '-');
+    }
+
+    function formatVisHuman(meters) {
+      const m = Number(meters || 0);
+      if (m >= 1000) {
+        return (m / 1000).toFixed(1) + ' km';
+      }
+      return m + ' m';
+    }
+
+    function getVerdictTagForVis(visM, reqMin) {
+      const v = Number(visM || 0);
+      if (v < reqMin || v <= 250) {
+        return { label: 'Foggy', cls: 'tag-foggy' };
+      }
+      if (v < 800) {
+        return { label: 'Hazy', cls: 'tag-hazy' };
+      }
+      return { label: 'Clear', cls: 'tag-clear' };
+    }
+
+    /* 1. Genuine 3-Layer Semi-Transparent Moving Winter Fog Plumes (#fogPlumeCanvas) */
+    function initFogPlumeCanvas() {
+      const canvas = document.getElementById('fogPlumeCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      const layers = [
+        // Layer 0: Far horizon drift behind ATC tower & terminal
+        {
+          speed: 0.16,
+          baseY: h * 0.68,
+          heightScale: 0.22,
+          alphaFactor: 0.55,
+          plumes: [
+            { x: 60, rx: 190, ry: 34, phase: 0.2 },
+            { x: 340, rx: 220, ry: 38, phase: 1.5 },
+            { x: 640, rx: 205, ry: 35, phase: 2.8 },
+            { x: 910, rx: 195, ry: 34, phase: 4.1 }
+          ]
+        },
+        // Layer 1: Mid layer gliding across the runway & terminal gates
+        {
+          speed: -0.28,
+          baseY: h * 0.79,
+          heightScale: 0.28,
+          alphaFactor: 0.82,
+          plumes: [
+            { x: 110, rx: 230, ry: 44, phase: 0.9 },
+            { x: 430, rx: 250, ry: 48, phase: 2.1 },
+            { x: 760, rx: 235, ry: 45, phase: 3.4 },
+            { x: 1050, rx: 215, ry: 42, phase: 4.8 }
+          ]
+        },
+        // Layer 2: Near wisps rolling across the foreground jet silhouette
+        {
+          speed: 0.42,
+          baseY: h * 0.89,
+          heightScale: 0.34,
+          alphaFactor: 1.0,
+          plumes: [
+            { x: 40, rx: 260, ry: 50, phase: 0.4 },
+            { x: 390, rx: 280, ry: 54, phase: 1.9 },
+            { x: 740, rx: 265, ry: 52, phase: 3.2 },
+            { x: 1080, rx: 245, ry: 48, phase: 5.0 }
+          ]
+        }
       ];
 
-      const state = {
-        airports: [],
-        selectedIcao: 'VIDP',
-        selectedDetail: null,
-        selectedTier: 'CAT_IIIB_JET',
-        watches: [],
-        isReplay: false,
-        map: null,
-        tileLayer: null,
-        visCircle: null,
-        hubMarker: null,
-        aircraftLayer: null
-      };
+      let tickCount = 0;
 
-      // DOM helpers
-      const $ = (id) => document.getElementById(id);
-
-      function showToast(msg, type) {
-        const strip = $('toast-strip');
-        const msgEl = $('toast-message');
-        strip.className = 'toast-strip visible' + (type ? ' ' + type : '');
-        msgEl.textContent = msg;
+      function drawMultiLobePlume(cx, cy, rx, ry, alpha) {
+        ctx.fillStyle = 'rgba(218, 228, 242, ' + alpha.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - rx * 0.42, cy + ry * 0.14, rx * 0.68, ry * 0.78, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + rx * 0.44, cy + ry * 0.1, rx * 0.64, ry * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      function hideToast() {
-        $('toast-strip').className = 'toast-strip';
-      }
+      function renderFogFrame() {
+        tickCount += 0.015;
+        currentVisMeters += (targetVisMeters - currentVisMeters) * 0.08;
+        const v = Math.max(50, currentVisMeters);
 
-      function getPillTone(code) {
-        const val = String(code || '').toUpperCase();
-        if (val.includes('IIIB') || val.includes('BELOW') || val.includes('HIGH_DIVERSION')) {
-          return 'pill-crimson';
-        }
-        if (val.includes('CAT_II') || val.includes('IIIA') || val.includes('HOLD_CAB')) {
-          return 'pill-amber';
-        }
-        if (val.includes('NORMAL') || val.includes('CAT_I') || val.includes('ON_TIME') || val.includes('ARMED') || val.includes('SUCCEEDED')) {
-          return 'pill-emerald';
-        }
-        if (val.includes('ALERTED')) {
-          return 'pill-amber';
-        }
-        return '';
-      }
+        // Physics mapping from currentVisMeters to fog density & vertical lift
+        let masterAlpha = 0.06;
+        let verticalRise = 0;
+        letryScale = 1.0;
 
-      function setPill(el, text, codeForTone) {
-        el.textContent = text;
-        const tone = getPillTone(codeForTone || text);
-        el.className = 'pill' + (tone ? ' ' + tone : '');
-      }
-
-      function getHubMeta(icao) {
-        return HUB_FALLBACKS.find((h) => h.icao === icao) || { icao: icao, iata: icao, city: icao, name: icao, lat: 28.5562, lon: 77.1000 };
-      }
-
-      function getVisMeters(obj) {
-        if (!obj) return null;
-        if (typeof obj.effective_rvr_m === 'number') return obj.effective_rvr_m;
-        if (typeof obj.vis_m === 'number') return obj.vis_m;
-        if (typeof obj.visibility_m === 'number') return obj.visibility_m;
-        return null;
-      }
-
-      function computeTierDecision(detail, tier) {
-        const vis = getVisMeters(detail);
-        const cat = String(detail.cat_category || 'CAT_I').toUpperCase();
-
-        // Check if backend provides tier-specific decisions object
-        const decisions = detail.decisions || detail.tier_decisions;
-        if (decisions && decisions[tier]) {
-          return {
-            verdict: decisions[tier].verdict || decisions[tier].status || 'ON_TIME',
-            cab_advice: decisions[tier].cab_advice || decisions[tier].advice || detail.cab_advice || 'Operations normal.'
-          };
-        }
-
-        // If backend provides flat verdict/cab_advice and tier is CAT_IIIB_JET, use backend directly
-        if (tier === 'CAT_IIIB_JET' && detail.verdict && detail.cab_advice) {
-          return {
-            verdict: detail.verdict,
-            cab_advice: detail.cab_advice
-          };
-        }
-
-        // Derive cleanly for Regional ATR-72 (typically requires >= 550m CAT-I) or fallback
-        if (vis !== null) {
-          if (tier === 'REGIONAL_ATR') {
-            if (vis < 550) {
-              return {
-                verdict: 'HIGH_DIVERSION_RISK',
-                cab_advice: 'Regional ATR-72 lacks CAT-II/III autoland. High hold or diversion probability below 550m. Delay departure to airport.'
-              };
-            }
-            if (vis < 800) {
-              return {
-                verdict: 'HOLD_CAB_ADVISORY',
-                cab_advice: 'Visibility approaching CAT-I minimums for turboprop arrivals. Hold cab for 30 minutes and monitor airline slot.'
-              };
-            }
-            return {
-              verdict: 'ON_TIME',
-              cab_advice: 'Visibility above CAT-I minimums for Regional ATR-72 operations. Proceed to airport on standard schedule.'
-            };
-          } else {
-            if (vis < 175 || cat === 'BELOW_MINIMUMS') {
-              return {
-                verdict: 'HIGH_DIVERSION_RISK',
-                cab_advice: 'Runway visibility below CAT-IIIB minimums (175m). Ground-stop or diversion active. Do not depart for terminal yet.'
-              };
-            }
-            if (vis < 550 || cat === 'CAT_II' || cat === 'CAT_IIIA' || cat === 'CAT_IIIB') {
-              return {
-                verdict: 'HOLD_CAB_ADVISORY',
-                cab_advice: detail.cab_advice || 'Low-visibility CAT-II/III procedures active. Expect departure sequencing delays; hold cab until gate confirmation.'
-              };
-            }
-          }
-        }
-
-        return {
-          verdict: detail.verdict || 'ON_TIME',
-          cab_advice: detail.cab_advice || 'Runway visibility within normal operating limits. Proceed to airport as scheduled.'
-        };
-      }
-
-      async function apiFetch(url, options) {
-        const res = await fetch(url, options);
-        let data = null;
-        try {
-          data = await res.json();
-        } catch (_) {
-          data = null;
-        }
-        if (!res.ok) {
-          const errMsg = (data && (data.detail || data.error || data.message)) || ('HTTP ' + res.status);
-          const err = new Error(errMsg);
-          err.status = res.status;
-          err.data = data;
-          throw err;
-        }
-        return data;
-      }
-
-      // Render Hub Switcher Strip
-      function renderHubStrip() {
-        const container = $('hub-strip');
-        container.textContent = '';
-
-        const byIcao = {};
-        state.airports.forEach((a) => {
-          if (a && a.icao) byIcao[a.icao] = a;
-        });
-
-        HUB_FALLBACKS.forEach((fallback) => {
-          const item = byIcao[fallback.icao] || fallback;
-          const icao = item.icao || fallback.icao;
-          const iata = item.iata || fallback.iata;
-          const city = item.city || fallback.city;
-          const vis = getVisMeters(item);
-          const cat = item.cat_category || 'CAT_I';
-
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'hub-card' + (icao === state.selectedIcao ? ' active' : '');
-          btn.addEventListener('click', () => selectHub(icao));
-
-          const top = document.createElement('div');
-          top.className = 'hub-top';
-
-          const iataEl = document.createElement('span');
-          iataEl.className = 'hub-iata';
-          iataEl.textContent = iata;
-
-          const icaoEl = document.createElement('span');
-          icaoEl.className = 'hub-icao mono';
-          icaoEl.textContent = icao;
-
-          top.appendChild(iataEl);
-          top.appendChild(icaoEl);
-
-          const cityEl = document.createElement('div');
-          cityEl.className = 'hub-city';
-          cityEl.textContent = city;
-
-          const bottom = document.createElement('div');
-          bottom.className = 'hub-bottom';
-
-          const visEl = document.createElement('span');
-          visEl.className = 'hub-vis mono tnum';
-          visEl.textContent = vis !== null ? (vis + ' m') : '-- m';
-
-          const pillEl = document.createElement('span');
-          setPill(pillEl, cat, cat);
-
-          bottom.appendChild(visEl);
-          bottom.appendChild(pillEl);
-
-          btn.appendChild(top);
-          btn.appendChild(cityEl);
-          btn.appendChild(bottom);
-
-          container.appendChild(btn);
-        });
-      }
-
-      // Render 12-Hour SVG Area Chart
-      function renderVisibilityChart(detail) {
-        const wrap = $('svg-chart-wrap');
-        wrap.textContent = '';
-
-        const W = 560;
-        const H = 150;
-        const padL = 38;
-        const padR = 14;
-        const padT = 16;
-        const padB = 26;
-        const plotW = W - padL - padR;
-        const plotH = H - padT - padB;
-
-        // Build 12h series from backend series, taf_blocks, or current visibility
-        let points = [];
-        const rawSeries = detail.visibility_series || detail.forecast_series || detail.chart_series;
-        if (Array.isArray(rawSeries) && rawSeries.length >= 2) {
-          points = rawSeries.slice(0, 12).map((p, idx) => ({
-            label: p.time_utc || p.hour_utc || p.label || ('+' + idx + 'h'),
-            vis: typeof p.vis_m === 'number' ? p.vis_m : (typeof p.effective_rvr_m === 'number' ? p.effective_rvr_m : 800)
-          }));
-        } else if (Array.isArray(detail.taf_blocks) && detail.taf_blocks.length >= 2) {
-          const curVis = getVisMeters(detail);
-          if (curVis !== null) {
-            points.push({ label: 'NOW', vis: curVis });
-          }
-          detail.taf_blocks.slice(0, 7).forEach((b) => {
-            points.push({
-              label: (b.window_utc || '').split('/')[0] || b.kind || 'TAF',
-              vis: typeof b.vis_m === 'number' ? b.vis_m : 1000
-            });
-          });
+        if (v <= 250) {
+          // Heavy Blackout (e.g. 50m Jan '24 Replay): dense billowing silver-blue winter fog
+          const t = Math.min(1, Math.max(0, (250 - v) / 200));
+          masterAlpha = 0.48 + t * 0.24;
+          verticalRise = 46 + t * 34;
+          letryScale = 1.55 + t * 0.35;
+        } else if (v < 1500) {
+          // Hazy (400-1499m): soft rolling ground mist across lower runway
+          const t = (1500 - v) / (1500 - 250);
+          masterAlpha = 0.08 + t * 0.32;
+          verticalRise = t * 32;
+          letryScale = 1.05 + t * 0.4;
         } else {
-          const base = getVisMeters(detail);
-          const v0 = base !== null ? base : 1200;
-          for (let i = 0; i < 7; i++) {
-            const solarLift = i >= 3 ? (i - 2) * 280 : 0;
-            points.push({
-              label: i === 0 ? 'NOW' : ('+' + (i * 2) + 'h'),
-              vis: Math.min(4000, v0 + solarLift)
-            });
+          // Clear (>= 1500m): faint whisper of low mist hugging the far treeline
+          masterAlpha = 0.06;
+          verticalRise = 0;
+          letryScale = 0.92;
+        }
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Soft ambient horizon mist gradient when visibility drops below 1500m
+        if (v < 1500) {
+          const washTop = Math.max(h * 0.18, h * 0.64 - verticalRise * 1.8);
+          const grad = ctx.createLinearGradient(0, washTop, 0, h);
+          const washAlpha = Math.min(0.84, masterAlpha * 1.15);
+          grad.addColorStop(0, 'rgba(218, 228, 242, 0)');
+          grad.addColorStop(0.52, 'rgba(218, 228, 242, ' + (washAlpha * 0.55).toFixed(3) + ')');
+          grad.addColorStop(1, 'rgba(218, 228, 242, ' + washAlpha.toFixed(3) + ')');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, washTop, w, h - washTop);
+        }
+
+        ctx.save();
+        ctx.filter = 'blur(14px)';
+
+        const wrapSpan = w + 520;
+        for (let li = 0; li < layers.length; li++) {
+          const layer = layers[li];
+          const layerAlpha = Math.min(0.76, masterAlpha * layer.alphaFactor);
+          const layerY = layer.baseY - verticalRise * (0.65 + li * 0.22);
+
+          for (let pi = 0; pi < layer.plumes.length; pi++) {
+            const p = layer.plumes[pi];
+            p.x += layer.speed * (v <= 250 ? 1.35 : 1.0);
+            if (p.x > w + 260) p.x -= wrapSpan;
+            if (p.x < -260) p.x += wrapSpan;
+
+            const bobY = Math.sin(tickCount + p.phase) * 5;
+            drawMultiLobePlume(p.x, layerY + bobY, p.rx, p.ry * letryScale, layerAlpha);
           }
         }
 
-        const maxVis = Math.max(1200, ...points.map((p) => p.vis));
-        $('chart-max-label').textContent = 'Peak: ' + Math.max(...points.map((p) => p.vis)) + ' m | CAT-I Min: 550 m';
+        ctx.restore();
+        requestAnimationFrame(renderFogFrame);
+      }
 
-        const ns = 'http://www.w3.org/2000/svg';
-        const svg = document.createElementNS(ns, 'svg');
-        svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-        svg.setAttribute('role', 'img');
-        svg.setAttribute('aria-label', '12-Hour Visibility Forecast Chart');
+      renderFogFrame();
+    }
 
-        const defs = document.createElementNS(ns, 'defs');
-        const grad = document.createElementNS(ns, 'linearGradient');
-        grad.setAttribute('id', 'visAreaGrad');
-        grad.setAttribute('x1', '0');
-        grad.setAttribute('y1', '0');
-        grad.setAttribute('x2', '0');
-        grad.setAttribute('y2', '1');
+    /* Full-Page Fixed Pixel Snow & Bottom Stepped Winter Ridge (#bgSnowCanvas) */
+    function initBgSnowCanvas() {
+      const canvas = document.getElementById('bgSnowCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let width = (canvas.width = window.innerWidth);
+      let height = (canvas.height = window.innerHeight);
 
-        const stop1 = document.createElementNS(ns, 'stop');
-        stop1.setAttribute('offset', '0%');
-        stop1.setAttribute('stop-color', '#f3f4f6');
-        stop1.setAttribute('stop-opacity', '0.26');
+      const flakes = Array.from({ length: 44 }, (_, i) => ({
+        x: Math.floor((i * 97) % width),
+        y: Math.floor((i * 61) % height),
+        size: i % 3 === 0 ? 3 : 2,
+        speedY: 0.22 + (i % 4) * 0.09,
+        speedX: (i % 2 === 0 ? 1 : -1) * 0.08,
+        alpha: 0.18 + (i % 5) * 0.055
+      }));
 
-        const stop2 = document.createElementNS(ns, 'stop');
-        stop2.setAttribute('offset', '100%');
-        stop2.setAttribute('stop-color', '#f3f4f6');
-        stop2.setAttribute('stop-opacity', '0.01');
+      window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
 
-        grad.appendChild(stop1);
-        grad.appendChild(stop2);
-        defs.appendChild(grad);
-        svg.appendChild(defs);
-
-        const toX = (idx) => padL + (points.length === 1 ? 0 : (idx / (points.length - 1)) * plotW);
-        const toY = (v) => padT + plotH - Math.min(1, Math.max(0, v / maxVis)) * plotH;
-
-        // Subtle gridlines
-        [0, 0.5, 1].forEach((ratio) => {
-          const y = padT + plotH * (1 - ratio);
-          const line = document.createElementNS(ns, 'line');
-          line.setAttribute('x1', padL);
-          line.setAttribute('x2', W - padR);
-          line.setAttribute('y1', y);
-          line.setAttribute('y2', y);
-          line.setAttribute('stroke', 'rgba(255,255,255,0.06)');
-          line.setAttribute('stroke-width', '1');
-          svg.appendChild(line);
-
-          const txt = document.createElementNS(ns, 'text');
-          txt.setAttribute('x', padL - 6);
-          txt.setAttribute('y', y + 3);
-          txt.setAttribute('text-anchor', 'end');
-          txt.setAttribute('fill', '#6b7280');
-          txt.setAttribute('font-size', '9');
-          txt.setAttribute('font-family', 'JetBrains Mono, monospace');
-          txt.textContent = Math.round(maxVis * ratio);
-          svg.appendChild(txt);
-        });
-
-        // 550m CAT-I threshold dashed line
-        const y550 = toY(550);
-        const threshLine = document.createElementNS(ns, 'line');
-        threshLine.setAttribute('x1', padL);
-        threshLine.setAttribute('x2', W - padR);
-        threshLine.setAttribute('y1', y550);
-        threshLine.setAttribute('y2', y550);
-        threshLine.setAttribute('stroke', '#f59e0b');
-        threshLine.setAttribute('stroke-width', '1');
-        threshLine.setAttribute('stroke-dasharray', '4 4');
-        svg.appendChild(threshLine);
-
-        const threshLabel = document.createElementNS(ns, 'text');
-        threshLabel.setAttribute('x', W - padR - 2);
-        threshLabel.setAttribute('y', Math.max(padT + 9, y550 - 4));
-        threshLabel.setAttribute('text-anchor', 'end');
-        threshLabel.setAttribute('fill', '#f59e0b');
-        threshLabel.setAttribute('font-size', '9');
-        threshLabel.setAttribute('font-family', 'JetBrains Mono, monospace');
-        threshLabel.textContent = '550m CAT-I';
-        svg.appendChild(threshLabel);
-
-        // Smooth cubic path
-        const coords = points.map((p, i) => ({ x: toX(i), y: toY(p.vis), label: p.label, vis: p.vis }));
-        let lineD = 'M ' + coords[0].x.toFixed(1) + ' ' + coords[0].y.toFixed(1);
-        for (let i = 0; i < coords.length - 1; i++) {
-          const p0 = coords[i];
-          const p1 = coords[i + 1];
-          const cx = ((p0.x + p1.x) / 2).toFixed(1);
-          lineD += ' C ' + cx + ' ' + p0.y.toFixed(1) + ', ' + cx + ' ' + p1.y.toFixed(1) + ', ' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1);
+      function drawSteppedBottomRidge() {
+        const stepW = 24;
+        for (let x = 0; x < width; x += stepW) {
+          const wave = Math.floor(Math.sin(x * 0.012) * 2) * 4;
+          const h1 = 14 + wave;
+          const h2 = 8 + Math.floor(Math.cos(x * 0.018) * 1) * 4;
+          ctx.fillStyle = 'rgba(30, 58, 95, 0.45)';
+          ctx.fillRect(x, height - h1, stepW, h1);
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+          ctx.fillRect(x, height - h2, stepW, h2);
         }
+      }
 
-        const areaD = lineD +
-          ' L ' + coords[coords.length - 1].x.toFixed(1) + ' ' + (padT + plotH).toFixed(1) +
-          ' L ' + coords[0].x.toFixed(1) + ' ' + (padT + plotH).toFixed(1) + ' Z';
-
-        const areaPath = document.createElementNS(ns, 'path');
-        areaPath.setAttribute('d', areaD);
-        areaPath.setAttribute('fill', 'url(#visAreaGrad)');
-        svg.appendChild(areaPath);
-
-        const linePath = document.createElementNS(ns, 'path');
-        linePath.setAttribute('d', lineD);
-        linePath.setAttribute('fill', 'none');
-        linePath.setAttribute('stroke', '#f3f4f6');
-        linePath.setAttribute('stroke-width', '2');
-        svg.appendChild(linePath);
-
-        // Data points & X-axis labels
-        coords.forEach((c, idx) => {
-          const dot = document.createElementNS(ns, 'circle');
-          dot.setAttribute('cx', c.x);
-          dot.setAttribute('cy', c.y);
-          dot.setAttribute('r', '3');
-          dot.setAttribute('fill', c.vis < 550 ? '#ef4444' : '#f3f4f6');
-          dot.setAttribute('stroke', '#0d0f12');
-          dot.setAttribute('stroke-width', '1.5');
-          svg.appendChild(dot);
-
-          if (coords.length <= 8 || idx % 2 === 0 || idx === coords.length - 1) {
-            const lbl = document.createElementNS(ns, 'text');
-            lbl.setAttribute('x', c.x);
-            lbl.setAttribute('y', H - 6);
-            lbl.setAttribute('text-anchor', idx === 0 ? 'start' : (idx === coords.length - 1 ? 'end' : 'middle'));
-            lbl.setAttribute('fill', '#9ca3af');
-            lbl.setAttribute('font-size', '9');
-            lbl.setAttribute('font-family', 'JetBrains Mono, monospace');
-            lbl.textContent = c.label;
-            svg.appendChild(lbl);
+      function tick() {
+        ctx.clearRect(0, 0, width, height);
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          f.y += f.speedY;
+          f.x += f.speedX;
+          if (f.y > height - 16) {
+            f.y = -4;
+            f.x = Math.floor(Math.random() * width);
           }
-        });
+          if (f.x < 0) f.x = width - 2;
+          if (f.x > width) f.x = 2;
 
-        wrap.appendChild(svg);
-      }
-
-      // Render Hero Card
-      function renderHero(detail) {
-        if (!detail) return;
-        const meta = getHubMeta(detail.icao || state.selectedIcao);
-        const icao = detail.icao || meta.icao;
-        const iata = detail.iata || meta.iata;
-        const city = detail.city || meta.city;
-        const airportName = detail.name || meta.name;
-        const vis = getVisMeters(detail);
-        const cat = detail.cat_category || 'CAT_I';
-
-        $('hero-kicker').textContent = icao + ' : ' + String(airportName).toUpperCase();
-        $('hero-title').textContent = city + ' (' + iata + ')';
-        setPill($('hero-cat-pill'), cat, cat);
-
-        $('hero-rvr').textContent = vis !== null ? (vis + ' m') : '-- m';
-
-        const spread = detail.dew_point_spread_c !== undefined && detail.dew_point_spread_c !== null
-          ? detail.dew_point_spread_c + ' C'
-          : (detail.temp_c !== undefined && detail.dewpoint_c !== undefined
-            ? (Number(detail.temp_c) - Number(detail.dewpoint_c)).toFixed(1) + ' C'
-            : '-- C');
-        $('hero-spread').textContent = spread;
-
-        const wind = detail.wind_str || (detail.wind_kt !== undefined && detail.wind_kt !== null
-          ? (detail.wind_dir_deg !== undefined ? String(detail.wind_dir_deg).padStart(3, '0') + '/' : '') + detail.wind_kt + ' kt'
-          : '-- kt');
-        $('hero-wind').textContent = wind;
-
-        // Tier decision
-        const decision = computeTierDecision(detail, state.selectedTier);
-        const verdictText = String(decision.verdict).replace(/_/g, ' ');
-        setPill($('verdict-badge'), verdictText, decision.verdict);
-        $('verdict-badge').classList.add('verdict-badge');
-
-        const burnoff = detail.burn_off_utc || detail.estimated_burn_off_iso || detail.burn_off_time || 'Solar dissipation ~09:30 IST';
-        $('burnoff-label').textContent = 'Est. Burn-Off: ' + burnoff;
-        $('cab-advice').textContent = decision.cab_advice;
-
-        // Chart
-        renderVisibilityChart(detail);
-
-        // Polly Aditi Audio
-        const pollyBody = $('polly-body');
-        pollyBody.textContent = '';
-        if (detail.polly_url) {
-          $('polly-status-tag').textContent = 'AUDIO READY';
-          const audio = document.createElement('audio');
-          audio.className = 'polly-audio';
-          audio.controls = true;
-          audio.preload = 'none';
-          audio.src = detail.polly_url;
-          pollyBody.appendChild(audio);
-        } else {
-          $('polly-status-tag').textContent = 'STANDBY';
-          const cap = document.createElement('p');
-          cap.className = 'polly-caption';
-          cap.textContent = 'No Polly Aditi audio generated for current state. Audio synthesizes automatically on CAT state transitions or replay.';
-          pollyBody.appendChild(cap);
+          ctx.fillStyle = 'rgba(226, 232, 240, ' + f.alpha.toFixed(2) + ')';
+          ctx.fillRect(Math.floor(f.x), Math.floor(f.y), f.size, f.size);
         }
+        drawSteppedBottomRidge();
+        requestAnimationFrame(tick);
       }
 
-      // Map initialization & update
-      function initMap() {
-        if (state.map) return;
-        state.map = L.map('radar-map', {
-          zoomControl: true,
-          attributionControl: false
-        }).setView([28.5562, 77.1000], 10);
+      tick();
+    }
 
-        state.tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-          subdomains: 'abcd',
-          maxZoom: 18
-        }).addTo(state.map);
-
-        state.aircraftLayer = L.layerGroup().addTo(state.map);
-
-        window.addEventListener('resize', () => {
-          if (state.map) state.map.invalidateSize();
-        });
+    function updatePixelFog(visM) {
+      targetVisMeters = Number(visM || 2000);
+      const approachPlane = document.getElementById('pixelApproachPlane');
+      if (approachPlane) {
+        approachPlane.style.opacity = targetVisMeters >= 800 ? '1' : '0';
       }
+    }
 
-      function renderMap(detail) {
-        initMap();
-        const meta = getHubMeta(detail.icao || state.selectedIcao);
-        const lat = typeof detail.lat === 'number' ? detail.lat : meta.lat;
-        const lon = typeof detail.lon === 'number' ? detail.lon : meta.lon;
-        const vis = getVisMeters(detail);
-        const cat = String(detail.cat_category || 'CAT_I').toUpperCase();
+    function setElText(id, text) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    }
 
-        $('map-coords-label').textContent = lat.toFixed(4) + ', ' + lon.toFixed(4);
-        state.map.setView([lat, lon], 10, { animate: true });
+    /* 3. Render 4 Clickable "When is your flight?" Departure Window Cards */
+    function renderWindowCards(d, reqMin) {
+      const container = document.getElementById('windowCards');
+      if (!container || !d) return;
 
-        if (state.visCircle) {
-          state.map.removeLayer(state.visCircle);
-        }
-        if (state.hubMarker) {
-          state.map.removeLayer(state.hubMarker);
-        }
+      const burnoff = Array.isArray(d.hourly_burnoff) ? d.hourly_burnoff : [];
+      const liveVisM = Number(d.effective_rvr_m || 0);
+      const slotDefs = [
+        { rawIdx: 0, title: 'Right Now', fallbackUtc: 'Live METAR' },
+        { rawIdx: 3, title: '+3 hrs', fallbackUtc: '+3h Forecast' },
+        { rawIdx: 6, title: '+6 hrs', fallbackUtc: '+6h Forecast' },
+        { rawIdx: 9, title: '+9 hrs', fallbackUtc: '+9h Forecast' }
+      ];
 
-        let zoneColor = '#22c55e';
-        if (cat.includes('IIIB') || cat.includes('BELOW')) zoneColor = '#ef4444';
-        else if (cat.includes('CAT_II') || cat.includes('IIIA')) zoneColor = '#f59e0b';
-
-        const radiusMeters = Math.max(800, Math.min(12000, (vis || 1500) * 2));
-        state.visCircle = L.circle([lat, lon], {
-          radius: radiusMeters,
-          color: zoneColor,
-          weight: 1.5,
-          fillColor: zoneColor,
-          fillOpacity: 0.14
-        }).addTo(state.map);
-
-        state.hubMarker = L.circleMarker([lat, lon], {
-          radius: 6,
-          color: '#f8fafc',
-          weight: 2,
-          fillColor: zoneColor,
-          fillOpacity: 1
-        }).addTo(state.map);
-        state.hubMarker.bindTooltip((detail.icao || meta.icao) + ' (' + (vis !== null ? vis + 'm' : '--') + ')');
-
-        // OpenSky HUD & Markers
-        state.aircraftLayer.clearLayers();
-        const opensky = detail.opensky || {};
-        $('hud-opensky-status').textContent = opensky.status || 'UNAVAILABLE';
-        $('hud-total-ac').textContent = opensky.total_aircraft !== undefined ? opensky.total_aircraft : 0;
-        $('hud-low-ac').textContent = opensky.low_altitude_count !== undefined ? opensky.low_altitude_count : 0;
-
-        const sample = Array.isArray(opensky.sample_aircraft) ? opensky.sample_aircraft : [];
-        sample.forEach((ac) => {
-          if (typeof ac.lat !== 'number' || typeof ac.lon !== 'number') return;
-          const isLow = typeof ac.baro_altitude_m === 'number' && ac.baro_altitude_m < 1500;
-          const marker = L.circleMarker([ac.lat, ac.lon], {
-            radius: 4,
-            color: isLow ? '#f59e0b' : '#9ca3af',
-            weight: 1.5,
-            fillColor: isLow ? '#f59e0b' : '#e5e7eb',
-            fillOpacity: 0.9
-          }).addTo(state.aircraftLayer);
-
-          const callsign = (ac.callsign || ac.icao24 || 'ACFT').trim();
-          const altText = typeof ac.baro_altitude_m === 'number' ? Math.round(ac.baro_altitude_m) + 'm' : '--';
-          marker.bindTooltip(callsign + ' | Alt: ' + altText);
-        });
-
-        setTimeout(() => {
-          if (state.map) state.map.invalidateSize();
-        }, 60);
-      }
-
-      // Render TAF & Raw Dispatch
-      function renderTafAndRaw(detail) {
-        const tafGrid = $('taf-grid');
-        tafGrid.textContent = '';
-
-        const blocks = detail.taf_blocks || detail.forecast_blocks || [];
-        if (!Array.isArray(blocks) || blocks.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'empty-state';
-          empty.textContent = 'No TAF forecast blocks parsed for this station.';
-          tafGrid.appendChild(empty);
-        } else {
-          blocks.forEach((b) => {
-            const card = document.createElement('div');
-            card.className = 'taf-block';
-
-            const kind = document.createElement('span');
-            kind.className = 'taf-kind mono';
-            kind.textContent = b.kind || 'BASE';
-
-            const win = document.createElement('span');
-            win.className = 'taf-window mono tnum';
-            win.textContent = b.window_utc || '--';
-
-            const row = document.createElement('div');
-            row.className = 'taf-vis-row';
-
-            const vis = document.createElement('span');
-            vis.className = 'taf-vis mono tnum';
-            vis.textContent = typeof b.vis_m === 'number' ? (b.vis_m + ' m') : '-- m';
-
-            const pill = document.createElement('span');
-            setPill(pill, b.cat_category || 'CAT_I', b.cat_category || 'CAT_I');
-
-            row.appendChild(vis);
-            row.appendChild(pill);
-
-            card.appendChild(kind);
-            card.appendChild(win);
-            card.appendChild(row);
-            tafGrid.appendChild(card);
-          });
-        }
-
-        $('raw-captured-iso').textContent = detail.captured_iso || '--';
-        $('raw-metar').textContent = detail.raw_metar || 'No raw METAR available.';
-        $('raw-taf').textContent = detail.raw_taf || 'No raw TAF available.';
-      }
-
-      // Render AWS Pipeline & Audit Trace
-      function renderAuditTrace(detail) {
-        $('audit-epoch').textContent = detail.state_epoch !== undefined && detail.state_epoch !== null ? String(detail.state_epoch) : '--';
-
-        const prev = detail.prev_cat || 'NONE';
-        const cur = detail.cat_category || 'CAT_I';
-        $('audit-transition').textContent = prev + ' -> ' + cur;
-
-        $('audit-sfn-arn').textContent = detail.sfn_execution_arn || 'None triggered for current epoch';
-        $('sfn-status-label').textContent = detail.sfn_status || (detail.sfn_execution_arn ? 'ACTIVE' : 'READY');
-
-        const historyList = $('history-list');
-        historyList.textContent = '';
-        const history = Array.isArray(detail.history) ? detail.history : [];
-        $('history-count').textContent = history.length + (history.length === 1 ? ' entry' : ' entries');
-
-        if (history.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'empty-state';
-          empty.textContent = 'No historical state deltas recorded yet.';
-          historyList.appendChild(empty);
-          return;
-        }
-
-        history.forEach((h) => {
-          const row = document.createElement('div');
-          row.className = 'history-row';
-
-          const time = document.createElement('span');
-          time.className = 'history-time mono tnum';
-          time.textContent = h.captured_iso || h.timestamp || '--';
-
-          const rightGroup = document.createElement('div');
-          rightGroup.style.display = 'flex';
-          rightGroup.style.alignItems = 'center';
-          rightGroup.style.gap = '10px';
-
-          const rvr = document.createElement('span');
-          rvr.className = 'mono tnum';
-          const rvrVal = getVisMeters(h);
-          rvr.textContent = rvrVal !== null ? (rvrVal + ' m') : '-- m';
-
-          const pill = document.createElement('span');
-          setPill(pill, h.cat_category || 'CAT_I', h.cat_category || 'CAT_I');
-
-          rightGroup.appendChild(rvr);
-          rightGroup.appendChild(pill);
-
-          row.appendChild(time);
-          row.appendChild(rightGroup);
-          historyList.appendChild(row);
-        });
-      }
-
-      // Render Watches List
-      function renderWatches() {
-        const list = $('watches-list');
-        list.textContent = '';
-        $('watches-count').textContent = state.watches.length + (state.watches.length === 1 ? ' watch' : ' watches');
-
-        if (state.watches.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'empty-state';
-          empty.textContent = 'No active flight watches armed.';
-          list.appendChild(empty);
-          return;
-        }
-
-        state.watches.forEach((w) => {
-          const row = document.createElement('div');
-          row.className = 'watch-row';
-
-          const info = document.createElement('div');
-          info.className = 'watch-info';
-
-          const flight = document.createElement('span');
-          flight.className = 'watch-flight mono';
-          flight.textContent = (w.flight_number || '--') + ' : ' + (w.icao || '--');
-
-          const meta = document.createElement('span');
-          meta.className = 'watch-meta';
-          meta.textContent = (w.aircraft_tier || 'CAT_IIIB_JET') + ' | ' + (w.passenger_contact || '--');
-
-          info.appendChild(flight);
-          info.appendChild(meta);
-
-          const statusPill = document.createElement('span');
-          const status = w.status || 'ARMED';
-          setPill(statusPill, status, status);
-
-          row.appendChild(info);
-          row.appendChild(statusPill);
-          list.appendChild(row);
-        });
-      }
-
-      function renderReplayBanner(isReplay, arn) {
-        const banner = $('replay-banner');
-        if (isReplay) {
-          banner.classList.add('visible');
-          $('replay-arn-badge').textContent = arn ? 'SFN ARN RECORDED' : 'REPLAY SNAPSHOT';
-        } else {
-          banner.classList.remove('visible');
-        }
-      }
-
-      // Data Loading
-      async function loadHealth() {
-        try {
-          await apiFetch('/api/health');
-          $('dot-ddb').className = 'status-dot';
-          $('dot-region').className = 'status-dot';
-        } catch (err) {
-          $('dot-ddb').className = 'status-dot warn';
-        }
-      }
-
-      async function loadAirports() {
-        try {
-          const data = await apiFetch('/api/airports');
-          if (data && Array.isArray(data.airports)) {
-            state.airports = data.airports;
+      // Determine if Right Now is foggy (< 800m) and find earliest clear future card (>= 800m)
+      let bestClearSlotOrder = -1;
+      if (liveVisM < 800 && burnoff.length > 0) {
+        for (let s = 1; s < slotDefs.length; s++) {
+          const clampedIdx = Math.min(slotDefs[s].rawIdx, Math.max(0, burnoff.length - 1));
+          const slotEntry = burnoff[clampedIdx];
+          const slotVis = slotEntry ? Number(slotEntry.visibility_m) : liveVisM;
+          if (slotVis >= 800) {
+            bestClearSlotOrder = s;
+            break;
           }
-          renderHubStrip();
-        } catch (err) {
-          renderHubStrip();
-          showToast('Failed to load airport hubs: ' + err.message, 'error');
         }
       }
 
-      async function loadHubDetail(icao) {
-        try {
-          const detail = await apiFetch('/api/airports/' + encodeURIComponent(icao));
-          state.selectedDetail = detail;
-          state.isReplay = Boolean(detail.is_replay);
-          renderReplayBanner(state.isReplay, detail.sfn_execution_arn);
-          renderHero(detail);
-          renderMap(detail);
-          renderTafAndRaw(detail);
-          renderAuditTrace(detail);
-        } catch (err) {
-          showToast('Failed to load hub detail for ' + icao + ': ' + err.message, 'error');
+      container.innerHTML = '';
+
+      slotDefs.forEach((slot, orderIdx) => {
+        const clampedIdx = burnoff.length > 0
+          ? Math.min(slot.rawIdx, burnoff.length - 1)
+          : 0;
+
+        // Slot 0 ALWAYS uses d.effective_rvr_m directly so it matches Hero 100%
+        const slotEntry = burnoff[clampedIdx];
+        const visM = orderIdx === 0
+          ? liveVisM
+          : (slotEntry ? Number(slotEntry.visibility_m) : liveVisM);
+
+        const timeLabel = orderIdx === 0
+          ? 'Live METAR'
+          : (slotEntry && slotEntry.time_utc ? slotEntry.time_utc : slot.fallbackUtc);
+
+        const verdict = getVerdictTagForVis(visM, reqMin);
+        const isSelected = (orderIdx === 0 && state.scrubIndex === 0) ||
+                           (orderIdx > 0 && state.scrubIndex === clampedIdx);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'window-card' + (isSelected ? ' active' : '');
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(isSelected));
+
+        let badgeHtml = '';
+        if (orderIdx === bestClearSlotOrder) {
+          badgeHtml = '<span class="best-window-pill">Best Clear Window</span>';
         }
-      }
 
-      async function loadWatches() {
-        try {
-          const data = await apiFetch('/api/watches');
-          state.watches = (data && Array.isArray(data.watches)) ? data.watches : [];
-          renderWatches();
-        } catch (err) {
-          showToast('Failed to load flight watches: ' + err.message, 'error');
-        }
-      }
+        btn.innerHTML =
+          '<div class="window-card-head">' +
+            '<span class="window-card-title">' + slot.title + '</span>' +
+            '<span class="window-card-utc">' + timeLabel + '</span>' +
+          '</div>' +
+          '<div class="window-card-body">' +
+            '<span class="window-card-vis">' + formatVisHuman(visM) + '</span>' +
+            '<span class="window-card-tag ' + verdict.cls + '">' + verdict.label + '</span>' +
+          '</div>' +
+          badgeHtml;
 
-      async function selectHub(icao) {
-        state.selectedIcao = icao;
-        $('watch-icao').value = icao;
-        renderHubStrip();
-        await loadHubDetail(icao);
-      }
-
-      // Actions
-      async function handleRefreshLive() {
-        const btn = $('btn-refresh');
-        btn.disabled = true;
-        btn.textContent = 'Refreshing...';
-        hideToast();
-        try {
-          const res = await apiFetch('/api/ingest', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({})
-          });
-          if (res && Array.isArray(res.airports)) {
-            state.airports = res.airports;
-            renderHubStrip();
-          } else {
-            await loadAirports();
-          }
-          await loadHubDetail(state.selectedIcao);
-          await loadWatches();
-          const count = res && res.ingested !== undefined ? res.ingested : state.airports.length;
-          const trans = res && res.transitions !== undefined ? res.transitions : 0;
-          showToast('Live feeds refreshed (' + count + ' hubs ingested, ' + trans + ' state transitions).', 'success');
-        } catch (err) {
-          showToast('Live feed refresh failed: ' + err.message, 'error');
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'Refresh Live Feeds';
-        }
-      }
-
-      async function handleReplayBlackout() {
-        const btn = $('btn-replay');
-        btn.disabled = true;
-        btn.textContent = 'Replaying...';
-        hideToast();
-        try {
-          const snapshot = await apiFetch('/api/replay', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ icao: 'VIDP' })
-          });
-          state.selectedIcao = 'VIDP';
-          $('watch-icao').value = 'VIDP';
-          state.selectedDetail = snapshot;
-          state.isReplay = Boolean(snapshot.is_replay !== undefined ? snapshot.is_replay : true);
-
-          // Update VIDP summary in hub strip if present
-          const idx = state.airports.findIndex((a) => a.icao === 'VIDP');
-          if (idx >= 0) {
-            state.airports[idx] = Object.assign({}, state.airports[idx], snapshot);
-          }
-          renderHubStrip();
-          renderReplayBanner(state.isReplay, snapshot.sfn_execution_arn);
-          renderHero(snapshot);
-          renderMap(snapshot);
-          renderTafAndRaw(snapshot);
-          renderAuditTrace(snapshot);
-          await loadWatches();
-          showToast('Historical Jan 14 2024 Delhi IGI CAT-IIIB blackout replay loaded.', 'success');
-        } catch (err) {
-          showToast('Replay failed: ' + err.message, 'error');
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'Replay Jan 14 2024 DEL Blackout';
-        }
-      }
-
-      async function handleArmWatch(e) {
-        e.preventDefault();
-        const btn = $('btn-arm-watch');
-        btn.disabled = true;
-        btn.textContent = 'Arming...';
-        hideToast();
-
-        const payload = {
-          icao: $('watch-icao').value,
-          flight_number: $('watch-flight').value.trim(),
-          aircraft_tier: $('watch-tier').value,
-          passenger_contact: $('watch-contact').value.trim(),
-          idempotency_key: (window.crypto && typeof window.crypto.randomUUID === 'function')
-            ? window.crypto.randomUUID()
-            : ('fg-' + Date.now() + '-' + Math.random().toString(16).slice(2))
-        };
-
-        try {
-          await apiFetch('/api/watches', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          await loadWatches();
-          showToast('Flight watch armed for ' + payload.flight_number + ' at ' + payload.icao + '.', 'success');
-        } catch (err) {
-          if (err.status === 409) {
-            showToast('Duplicate flight watch already armed for this idempotency key or flight.', 'error');
-          } else {
-            showToast('Could not arm flight watch: ' + err.message, 'error');
-          }
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'Arm Flight Watch';
-        }
-      }
-
-      // Wire events
-      $('toast-dismiss').addEventListener('click', hideToast);
-      $('btn-refresh').addEventListener('click', handleRefreshLive);
-      $('btn-replay').addEventListener('click', handleReplayBlackout);
-      $('watch-form').addEventListener('submit', handleArmWatch);
-
-      document.querySelectorAll('.tier-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          document.querySelectorAll('.tier-btn').forEach((b) => b.classList.remove('active'));
+          state.scrubIndex = orderIdx === 0 ? 0 : clampedIdx;
+          renderHero();
+        });
+
+        container.appendChild(btn);
+      });
+    }
+
+    function renderHero() {
+      const d = state.airportData;
+      if (!d) return;
+
+      const burnoff = Array.isArray(d.hourly_burnoff) ? d.hourly_burnoff : [];
+      const idx = state.scrubIndex;
+      const isFutureSlot = idx > 0 && burnoff[idx];
+
+      // Slot 0 ALWAYS reads d.effective_rvr_m directly
+      const visM = isFutureSlot ? Number(burnoff[idx].visibility_m) : Number(d.effective_rvr_m);
+      const tempC = isFutureSlot ? Number(burnoff[idx].temp_c) : Number(d.temp_c);
+      const spreadC = isFutureSlot ? Number(burnoff[idx].dew_spread_c) : Number(d.dew_point_spread_c);
+      const windKt = Number(d.wind_kt || 0);
+
+      const reqMin = state.planeMode === 'regional'
+        ? Math.max(Number(d.min_rvr_m || 550), 550)
+        : Number(d.min_rvr_m || 175);
+
+      // Sky background transition: +6h / +9h shifts to crisp cold winter morning slate-blue
+      const heroCard = document.getElementById('heroWindowCard');
+      if (heroCard) {
+        heroCard.classList.toggle('sky-morning', idx >= 6);
+      }
+
+      const labelCity = CITY_LABELS[d.icao] || ((d.city || d.icao) + ' Airport');
+      setElText('airportTitle', labelCity);
+
+      const headlineWrap = document.getElementById('verdict-headline');
+      if (headlineWrap) headlineWrap.className = 'verdict-headline';
+
+      const visHuman = formatVisHuman(visM);
+      if (visM < reqMin || visM <= 120) {
+        setElText('heroHeadline', 'Hold your cab - runway fogged out.');
+        if (headlineWrap) headlineWrap.classList.add('crimson');
+        setElText(
+          'heroAdvice',
+          'Visibility is down to ' + visHuman + ' at ' + d.city + ' (minimum required is ' + reqMin + ' m). Expect gate holds and departure delays.'
+        );
+        setElText('verdictPill', 'DENSE FOG HOLD');
+      } else if (visM < 800) {
+        setElText('heroHeadline', 'Leave 60 mins early - fog queues building.');
+        if (headlineWrap) headlineWrap.classList.add('amber');
+        setElText(
+          'heroAdvice',
+          'Visibility is ' + visHuman + ' across ' + d.city + ' airport. Planes are spacing out under low-visibility procedures.'
+        );
+        setElText('verdictPill', 'SLOW FOG QUEUES');
+      } else {
+        setElText('heroHeadline', "You're good to leave on time.");
+        setElText(
+          'heroAdvice',
+          'Visibility is ' + visHuman + ' across ' + d.city + ' airport. Takeoffs and landings are running smoothly.'
+        );
+        setElText('verdictPill', 'CLEAR SKIES');
+      }
+
+      setElText('action-strip-cat', formatCat(d.cat_category));
+
+      setElText('metricVis', visHuman);
+      setElText(
+        'metricVisNote',
+        'Runway minimum: ' + reqMin + ' m (' + (state.planeMode === 'regional' ? 'Regional' : 'Jet') + ')'
+      );
+
+      setElText('metricTemp', tempC.toFixed(0) + ' C');
+      setElText(
+        'metricDewNote',
+        'Dew gap ' + spreadC.toFixed(1) + ' C (' + (spreadC <= 1.5 ? 'dense mist risk' : 'low fog risk') + ')'
+      );
+
+      setElText('metricWind', windKt + ' kt');
+      setElText(
+        'metricWindNote',
+        windKt <= 3 ? 'Calm air traps winter fog' : 'Light breeze dispersing mist'
+      );
+
+      if (isFutureSlot) {
+        setElText('scrubberLabel', '+' + idx + ' hrs (' + burnoff[idx].time_utc + ') | ' + visHuman);
+      } else {
+        setElText('scrubberLabel', 'Right Now (' + visHuman + ')');
+      }
+
+      renderWindowCards(d, reqMin);
+
+      // Replay Banner
+      const replayBanner = document.getElementById('replay-banner');
+      if (replayBanner) {
+        if (d.is_replay === true) {
+          replayBanner.classList.add('visible');
+        } else {
+          replayBanner.classList.remove('visible');
+        }
+      }
+
+      // Polly Audio Player
+      const audioEl = document.getElementById('polly-audio');
+      if (d.polly_url && audioEl) {
+        audioEl.src = d.polly_url;
+        audioEl.style.display = 'block';
+        setElText('voiceNote', 'Bilingual advisory ready (' + (d.polly_key || 'Polly Kajal') + ')');
+      } else if (audioEl) {
+        audioEl.removeAttribute('src');
+        audioEl.style.display = 'none';
+        setElText('voiceNote', 'Voice alerts generate during heavy fog transitions.');
+      }
+
+      setElText('watch-airport-badge', d.icao + ' / ' + (d.city || '').toUpperCase());
+
+      updatePixelFog(visM);
+      renderTechnicalDetails(d);
+    }
+
+    function renderTechnicalDetails(d) {
+      const tafList = document.getElementById('taf-list');
+      if (tafList) {
+        tafList.innerHTML = '';
+        (d.taf_windows || []).forEach((w) => {
+          const row = document.createElement('div');
+          row.className = 'taf-row';
+          row.innerHTML =
+            '<span>' + w.kind + ' (' + w.window_utc + ')</span>' +
+            '<strong>' + formatVisHuman(w.vis_m) + ' | ' + formatCat(w.cat_category) + '</strong>';
+          tafList.appendChild(row);
+        });
+      }
+
+      setElText('rawBulletins', 'METAR: ' + (d.raw_metar || '--') + '\nTAF:   ' + (d.raw_taf || '--'));
+
+      const os = d.opensky || { status: 'offline', total_aircraft: 0, sample_aircraft: [] };
+      setElText('openskyHeading', (os.total_aircraft || 0) + ' planes tracked nearby');
+      setElText('opensky-status', 'OpenSky: ' + (os.status || 'ok'));
+
+      // AWS Trace
+      setElText('traceEpoch', d.state_epoch || '--');
+      setElText('traceTransition', '| ' + formatCat(d.prev_cat) + ' -> ' + formatCat(d.cat_category));
+      setElText('traceArn', d.sfn_execution_arn || 'No active transition execution');
+      setElText('tracePolly', d.polly_key || 'No audio synthesized for current state');
+      if (state.health) {
+        setElText(
+          'aws-backend',
+          state.health.store_backend + ' | ' + state.health.region + ' | Voice: ' + state.health.polly_voice
+        );
+      }
+
+      const tbody = document.getElementById('history-tbody');
+      if (tbody) {
+        tbody.innerHTML = '';
+        (d.history || []).forEach((h) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td>' + h.captured_iso + '</td>' +
+            '<td>' + formatCat(h.cat_category) + '</td>' +
+            '<td>' + formatVisHuman(h.effective_rvr_m) + '</td>' +
+            '<td>' + h.mode + '</td>';
+          tbody.appendChild(tr);
+        });
+      }
+
+      updateRadarMap(d);
+    }
+
+    function updateRadarMap(d) {
+      if (!window.L) return;
+      if (!state.map) {
+        state.map = L.map('radar-map', { zoomControl: true }).setView([d.lat, d.lon], 9);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 15,
+          attribution: 'OpenStreetMap'
+        }).addTo(state.map);
+        state.mapLayerGroup = L.layerGroup().addTo(state.map);
+      } else {
+        state.map.setView([d.lat, d.lon], 9);
+        state.mapLayerGroup.clearLayers();
+      }
+
+      L.circle([d.lat, d.lon], {
+        radius: 14000,
+        color: '#38bdf8',
+        weight: 2,
+        fillColor: '#38bdf8',
+        fillOpacity: 0.16
+      }).addTo(state.mapLayerGroup);
+
+      const sample = (d.opensky && d.opensky.sample_aircraft) || [];
+      sample.forEach((ac) => {
+        if (typeof ac.lat === 'number' && typeof ac.lon === 'number') {
+          L.circleMarker([ac.lat, ac.lon], {
+            radius: 5,
+            color: '#0b1628',
+            fillColor: '#fbbf24',
+            fillOpacity: 0.95,
+            weight: 1.5
+          })
+            .bindPopup((ac.callsign || 'FLT') + ' | ' + Math.round(ac.alt_m || 0) + 'm')
+            .addTo(state.mapLayerGroup);
+        }
+      });
+    }
+
+    async function loadHealthAndSummary() {
+      const [hRes, aRes] = await Promise.all([
+        fetch('/api/health'),
+        fetch('/api/airports')
+      ]);
+      if (hRes.ok) {
+        state.health = await hRes.json();
+      }
+      if (aRes.ok) {
+        await aRes.json();
+      }
+    }
+
+    async function loadAirportDetail(icao) {
+      state.currentIcao = icao;
+      state.scrubIndex = 0;
+
+      document.querySelectorAll('.city-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.icao === icao);
+      });
+
+      const res = await fetch('/api/airports/' + encodeURIComponent(icao));
+      if (res.ok) {
+        state.airportData = await res.json();
+        renderHero();
+      }
+      await loadWatches();
+    }
+
+    async function loadWatches() {
+      const res = await fetch('/api/watches?icao=' + encodeURIComponent(state.currentIcao));
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = document.getElementById('watches-list');
+      if (!list) return;
+      list.innerHTML = '';
+      const watches = data.watches || [];
+      watches.forEach((w) => {
+        const chip = document.createElement('span');
+        chip.className = 'watch-chip';
+        chip.textContent =
+          (w.icao || state.currentIcao) + ' | ' + (w.flight_no || 'Flight') + ' -> ' + (w.contact || 'Armed');
+        list.appendChild(chip);
+      });
+    }
+
+    function bindEvents() {
+      const cityPillsEl = document.getElementById('city-pills');
+      if (cityPillsEl) {
+        cityPillsEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('.city-pill');
+          if (btn && btn.dataset.icao) {
+            loadAirportDetail(btn.dataset.icao);
+          }
+        });
+      }
+
+      const jetBtn = document.getElementById('plane-jet');
+      const regBtn = document.getElementById('plane-regional');
+
+      if (jetBtn) {
+        jetBtn.addEventListener('click', () => {
+          state.planeMode = 'jet';
+          jetBtn.classList.add('active');
+          if (regBtn) regBtn.classList.remove('active');
+          renderHero();
+        });
+      }
+
+      if (regBtn) {
+        regBtn.addEventListener('click', () => {
+          state.planeMode = 'regional';
+          regBtn.classList.add('active');
+          if (jetBtn) jetBtn.classList.remove('active');
+          renderHero();
+        });
+      }
+
+      const scrollAlertBtn = document.getElementById('btn-scroll-alert');
+      if (scrollAlertBtn) {
+        scrollAlertBtn.addEventListener('click', () => {
+          const alertCard = document.getElementById('alert-card');
+          const flightInput = document.getElementById('watch-flight');
+          if (alertCard) alertCard.scrollIntoView({ behavior: 'smooth' });
+          if (flightInput) flightInput.focus();
+        });
+      }
+
+      const voiceToggleBtn = document.getElementById('btn-voice-toggle');
+      if (voiceToggleBtn) {
+        voiceToggleBtn.addEventListener('click', () => {
+          const drawer = document.getElementById('voice-drawer');
+          if (drawer) drawer.classList.toggle('open');
+        });
+      }
+
+      const refreshBtn = document.getElementById('btn-refresh');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', async () => {
+          await fetch('/api/ingest', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ icao: state.currentIcao })
+          });
+          await loadAirportDetail(state.currentIcao);
+        });
+      }
+
+      const replayBtn = document.getElementById('btn-replay');
+      if (replayBtn) {
+        replayBtn.addEventListener('click', async () => {
+          await fetch('/api/replay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ icao: 'VIDP', enabled: true })
+          });
+          await loadAirportDetail('VIDP');
+        });
+      }
+
+      const returnLiveBtn = document.getElementById('btn-return-live');
+      if (returnLiveBtn) {
+        returnLiveBtn.addEventListener('click', async () => {
+          await fetch('/api/ingest', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ icao: state.currentIcao })
+          });
+          await loadAirportDetail(state.currentIcao);
+        });
+      }
+
+      const watchForm = document.getElementById('watch-form');
+      if (watchForm) {
+        watchForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const flightEl = document.getElementById('watch-flight');
+          const contactEl = document.getElementById('watch-contact');
+          const flightNo = flightEl ? flightEl.value.trim() : '';
+          const contact = contactEl ? contactEl.value.trim() : '';
+          if (!flightNo || !contact) return;
+
+          await fetch('/api/watches', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              icao: state.currentIcao,
+              flight_no: flightNo,
+              contact: contact,
+              aircraft_type: state.planeMode,
+              idempotency_key: state.currentIcao + ':' + flightNo + ':' + contact
+            })
+          });
+          if (flightEl) flightEl.value = '';
+          setElText('watchFeedback', 'Alert armed for ' + flightNo + ' (' + state.currentIcao + ')');
+          await loadWatches();
+        });
+      }
+
+      const accTrigger = document.getElementById('accordion-trigger');
+      if (accTrigger) {
+        accTrigger.addEventListener('click', () => {
+          const body = document.getElementById('accordion-body');
+          if (!body) return;
+          const isOpen = body.classList.toggle('open');
+          accTrigger.setAttribute('aria-expanded', String(isOpen));
+          setElText('accordionStateText', isOpen ? 'Hide Details -' : 'Show Details +');
+          if (isOpen && state.map) {
+            setTimeout(() => state.map.invalidateSize(), 60);
+          }
+        });
+      }
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
           btn.classList.add('active');
-          state.selectedTier = btn.getAttribute('data-tier');
-          if (state.selectedDetail) {
-            renderHero(state.selectedDetail);
+          const pane = document.getElementById(btn.dataset.tab);
+          if (pane) pane.classList.add('active');
+          if (btn.dataset.tab === 'tab-radar' && state.map) {
+            setTimeout(() => state.map.invalidateSize(), 60);
           }
         });
       });
+    }
 
-      // Boot
-      async function boot() {
-        initMap();
-        await Promise.all([
-          loadHealth(),
-          loadAirports(),
-          loadWatches()
-        ]);
-        await loadHubDetail(state.selectedIcao);
-      }
+    async function initApp() {
+      initBgSnowCanvas();
+      initFogPlumeCanvas();
+      bindEvents();
+      await loadHealthAndSummary();
+      await loadAirportDetail('VIDP');
+    }
 
-      boot();
-    })();
+    initApp();
   </script>
 </body>
 </html>
