@@ -2123,6 +2123,62 @@
             <!-- Tab 2: AWS System Trace -->
             <div class="tab-pane" id="tab-aws">
               <div id="paneAws">
+                <div style="margin-bottom:14px;padding:12px 14px;background:#071122;border:1px solid var(--line);border-radius:10px;overflow-x:auto;">
+                  <div class="aws-key" style="margin-bottom:8px;">EVENT-DRIVEN AWS ARCHITECTURE (INFRA/TEMPLATE.YAML)</div>
+                  <svg id="aws-arch-svg" viewBox="0 0 920 96" width="100%" height="96" role="img" aria-label="FogGate AWS architecture pipeline" style="display:block;min-width:740px;">
+                    <defs>
+                      <marker id="archArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                      </marker>
+                    </defs>
+                    <!-- Connectors -->
+                    <g stroke="#475569" stroke-width="1.5" fill="none" marker-end="url(#archArrow)">
+                      <line x1="114" y1="48" x2="132" y2="48"/>
+                      <line x1="242" y1="48" x2="260" y2="48"/>
+                      <line x1="364" y1="48" x2="382" y2="48"/>
+                      <line x1="518" y1="48" x2="536" y2="48"/>
+                      <line x1="658" y1="48" x2="676" y2="48"/>
+                      <line x1="794" y1="48" x2="812" y2="48"/>
+                    </g>
+                    <!-- Nodes -->
+                    <g id="arch-node-eb">
+                      <rect x="4" y="20" width="110" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
+                      <text x="59" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">EventBridge</text>
+                      <text x="59" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">rate(15 min)</text>
+                    </g>
+                    <g id="arch-node-sqs">
+                      <rect x="132" y="20" width="110" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
+                      <text x="187" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">SQS + DLQ</text>
+                      <text x="187" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">CW alarm &gt; 0</text>
+                    </g>
+                    <g id="arch-node-lam">
+                      <rect x="260" y="20" width="104" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
+                      <text x="312" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">Lambda x6</text>
+                      <text x="312" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">Python 3.12</text>
+                    </g>
+                    <g id="arch-node-ddb">
+                      <rect x="382" y="20" width="136" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
+                      <text x="450" y="43" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">DynamoDB</text>
+                      <text x="450" y="59" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="8.6">epoch lock / 409</text>
+                      <text id="arch-badge-ddb" x="450" y="88" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" style="opacity:0;">1/49 FENCED</text>
+                    </g>
+                    <g id="arch-node-sfn">
+                      <rect x="536" y="20" width="122" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
+                      <text x="597" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">Step Functions</text>
+                      <text x="597" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">retry/backoff</text>
+                    </g>
+                    <g id="arch-node-polly">
+                      <rect x="676" y="20" width="118" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
+                      <text x="735" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">Polly + S3</text>
+                      <text x="735" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="8.8">Aditi AES256 7d</text>
+                    </g>
+                    <g id="arch-node-apigw">
+                      <rect x="812" y="20" width="104" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
+                      <text x="864" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">API GW v2</text>
+                      <text x="864" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">HTTP / JSON</text>
+                    </g>
+                  </svg>
+                </div>
                 <div class="aws-grid">
                   <div class="aws-box">
                     <div class="aws-key">STATE EPOCH &amp; TRANSITION</div>
@@ -2995,16 +3051,58 @@
       }
     }
 
+    function highlightAwsArch(mode) {
+      const ids = ['arch-node-eb', 'arch-node-sqs', 'arch-node-lam', 'arch-node-ddb', 'arch-node-sfn', 'arch-node-polly', 'arch-node-apigw'];
+      ids.forEach((id) => {
+        const g = document.getElementById(id);
+        const r = g ? g.querySelector('rect') : null;
+        if (r) {
+          r.setAttribute('stroke', '#334155');
+          r.setAttribute('fill', '#0e1e38');
+        }
+      });
+      const badge = document.getElementById('arch-badge-ddb');
+      if (badge) badge.style.opacity = '0';
+      if (mode === 'race') {
+        const r = document.querySelector('#arch-node-ddb rect');
+        if (r) {
+          r.setAttribute('stroke', '#10b981');
+          r.setAttribute('fill', '#0b2b26');
+        }
+        if (badge) badge.style.opacity = '1';
+      } else if (mode === 'replay') {
+        ['arch-node-sqs', 'arch-node-sfn', 'arch-node-polly'].forEach((id) => {
+          const r = document.querySelector('#' + id + ' rect');
+          if (r) {
+            r.setAttribute('stroke', '#f59e0b');
+            r.setAttribute('fill', '#2a1f0b');
+          }
+        });
+      }
+    }
+
     function updateCityPillStatuses() {
       const tr = state.travelMode === 'trains';
       document.querySelectorAll('.city-pill').forEach((btn) => {
         btn.classList.remove('status-fog', 'status-haze', 'status-clear');
         const snap = tr ? state.railHubsByCode[btn.dataset.rail] : state.airportsByIcao[btn.dataset.icao];
-        if (!snap) return;
+        if (!snap) {
+          btn.title = '';
+          return;
+        }
         const v = Number(snap.effective_rvr_m || 0);
         if (v < 200) btn.classList.add('status-fog');
         else if (v < 800) btn.classList.add('status-haze');
         else btn.classList.add('status-clear');
+
+        if (tr) {
+          const m = RAIL_HUB_META[btn.dataset.rail];
+          const sc = v >= 800 ? 110 : (v >= 200 ? 75 : 50);
+          const label = m ? (m.name + ' (' + m.code + ' \u00B7 ' + m.platforms + ' PF)') : btn.dataset.rail;
+          btn.title = label + ': ' + formatVisHuman(v) + ' \u00B7 ' + sc + ' km/h' + (snap.data_source ? (' \u00B7 ' + snap.data_source) : '');
+        } else {
+          btn.title = (snap.city || snap.icao) + ' (' + (snap.iata || snap.icao) + '): ' + formatVisHuman(v) + ' \u00B7 ' + formatCat(snap.cat_category);
+        }
       });
     }
 
@@ -3367,6 +3465,7 @@
       setElText('opensky-status', 'OpenSky: ' + (os.status || 'ok'));
 
       // AWS Trace
+      highlightAwsArch(d.is_replay ? 'replay' : 'default');
       setElText('traceEpoch', d.state_epoch || '--');
       setElText('traceTransition', '| ' + formatCat(d.prev_cat) + ' -> ' + formatCat(d.cat_category));
       setElText('traceArn', d.sfn_execution_arn || 'No active transition execution');
@@ -3833,6 +3932,7 @@
             const res = await resp.json();
             if (box) {
               box.classList.add('passed');
+              highlightAwsArch('race');
               box.textContent =
                 res.workers + ' threads | Transition lock: ' +
                 res.transition_winners + ' winner / ' + res.transition_fenced + ' fenced | Watch guard: ' +
