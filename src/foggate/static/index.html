@@ -225,8 +225,8 @@
     /* Airy Hero Winter Airport Window Card with Smooth Sky Transition */
     .hero-window-card {
       position: relative;
-      margin: 24px 0 0;
-      min-height: 334px;
+      margin: 18px 0 0;
+      min-height: 295px;
       background: linear-gradient(180deg, #0c1a30 0%, #182e52 100%);
       border: 1px solid rgba(148, 163, 184, 0.28);
       border-radius: 22px;
@@ -403,7 +403,7 @@
     .window-illustration {
       position: relative;
       width: 100%;
-      min-height: 334px;
+      min-height: 295px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -419,16 +419,12 @@
       z-index: 4;
     }
 
-    /* Balanced 2-Column Split Hero Content */
+    /* Calm Minimal Single-Column Hero */
     .hero-calm-body {
       position: relative;
       z-index: 6;
-      padding: 30px 32px 10px;
-      width: 100%;
-      display: grid;
-      grid-template-columns: 1.18fr 0.96fr;
-      gap: 28px;
-      align-items: start;
+      padding: 30px 32px 6px;
+      max-width: 680px;
     }
 
     .hero-left {
@@ -626,7 +622,7 @@
 
     .pixel-horizon-svg {
       width: 100%;
-      height: 152px;
+      height: 136px;
       display: block;
     }
 
@@ -678,15 +674,15 @@
 
     /* Departure Window Cards Strip Directly Below Hero Card */
     .below-hero-controls {
-      margin-top: 18px;
-      padding: 18px 22px;
+      margin-top: 14px;
+      padding: 16px 20px;
       background: rgba(19, 34, 58, 0.88);
       backdrop-filter: blur(10px);
       border: 1px solid var(--line);
       border-radius: 16px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       box-shadow: 0 10px 28px rgba(4, 10, 22, 0.32);
     }
 
@@ -869,15 +865,16 @@
     }
 
     .leadtime-note {
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-      margin-top: -6px;
+      display: none;
+      font-size: 0.8rem;
+      color: #fde68a;
+      font-weight: 600;
+      margin-top: -2px;
       line-height: 1.45;
     }
 
     .leadtime-note.advisory-active {
-      color: #fde68a;
-      font-weight: 600;
+      display: block;
     }
 
     .race-bar {
@@ -1374,7 +1371,7 @@
       .window-cards-grid { grid-template-columns: repeat(2, 1fr); }
       .radar-grid, .watch-form, .aws-grid { grid-template-columns: 1fr; }
       .verdict-headline { font-size: 1.95rem; }
-      .hero-calm-body { grid-template-columns: 1fr; padding: 24px 20px 12px; gap: 18px; }
+      .hero-calm-body { padding: 24px 20px 8px; }
     }
   </style>
 </head>
@@ -1439,77 +1436,29 @@
           <canvas id="fogPlumeCanvas" width="960" height="360"></canvas>
 
           <section class="hero-calm-body">
-            <!-- Left Column: Calm Decision + Actions -->
-            <div class="hero-left">
-              <div class="kicker-row">
-                <div class="kicker" id="hero-kicker"><span id="airportTitle">Delhi Airport</span></div>
-                <span class="verdict-pill-tag" id="action-strip-text"><span id="verdictPill">CLEAR SKIES</span></span>
-                <span id="action-strip" style="display:none;"></span>
-                <span id="action-strip-cat" style="display:none;">CAT-I</span>
-              </div>
-
-              <h1 class="verdict-headline" id="verdict-headline"><span id="heroHeadline">You're good to leave on time.</span></h1>
-
-              <p class="verdict-sub" id="verdict-sub">
-                <span id="heroAdvice">Visibility is 2.3 km across Delhi airport. Takeoffs and landings are running smoothly.</span>
-              </p>
-
-              <div class="hero-actions-row">
-                <button type="button" class="hero-action-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Voice Briefing</span></button>
-                <button type="button" class="hero-action-btn" id="btn-copy-family">Copy Family Update</button>
-              </div>
+            <div class="kicker-row">
+              <div class="kicker" id="hero-kicker"><span id="airportTitle">Delhi Airport</span></div>
             </div>
 
-            <!-- Right Column: Plain-English Flight Weather Summary Card -->
-            <aside class="telemetry-card" id="heroTelemetryCard" aria-label="Current flight weather summary">
-              <div class="telemetry-top">
-                <div class="telemetry-rvr-group">
-                  <span class="telemetry-rvr-big" id="metric-vis"><span id="metricVis">2.3 km</span></span>
-                  <span class="telemetry-rvr-unit">Runway Visibility</span>
-                </div>
-                <span class="telemetry-cat-pill" id="telemetryCatPill">CLEAR</span>
-              </div>
+            <h1 class="verdict-headline" id="verdict-headline"><span id="heroHeadline">You're good to leave on time.</span></h1>
 
-              <div class="telemetry-grid">
-                <div>
-                  <div class="telemetry-cell-label">WEATHER</div>
-                  <div class="telemetry-cell-val">
-                    <span id="metric-temp"><span id="metricTemp">11°C</span></span>
-                    <span class="telemetry-cell-sub" id="telemetryDew">Low fog risk</span>
-                  </div>
-                </div>
-                <div>
-                  <div class="telemetry-cell-label">WIND</div>
-                  <div class="telemetry-cell-val">
-                    <span id="metric-wind"><span id="metricWind">9 km/h</span></span>
-                    <span class="telemetry-cell-sub" id="telemetryWindDesc">Calm</span>
-                  </div>
-                </div>
-                <div>
-                  <div class="telemetry-cell-label">ROUTE</div>
-                  <div class="telemetry-cell-val" id="telemetryRoute">Delhi</div>
-                </div>
-              </div>
+            <p class="verdict-sub" id="verdict-sub">
+              <span id="heroAdvice">2.3 km visibility &middot; 11&deg;C &middot; Calm wind. Takeoffs and landings are running smoothly.</span>
+            </p>
 
-              <div class="rvr-ruler" id="rvr-ruler" aria-label="Takeoff clearance bar">
-                <div class="rvr-ruler-head">
-                  <span>Takeoff clearance</span>
-                  <strong id="rvr-ruler-readout" class="rvr-status-safe">Safe - well above limit</strong>
-                </div>
-                <div class="rvr-track">
-                  <div class="rvr-min-zone" id="rvr-min-zone" style="width: 5%;"></div>
-                  <div class="rvr-min-bracket" id="rvr-min-bracket" style="left: 5%;"></div>
-                  <div class="rvr-live-pin" id="rvr-live-pin" style="left: 100%;"></div>
-                </div>
-                <div class="rvr-legend">
-                  <span id="rvr-limit-label">Plane needs: <strong>50 m</strong> (Regular)</span>
-                  <span id="rvr-now-label">Right now: <strong>2.3 km</strong></span>
-                </div>
-              </div>
-            </aside>
+            <div class="hero-actions-row">
+              <button type="button" class="hero-action-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Voice Briefing</span></button>
+              <button type="button" class="hero-action-btn" id="btn-copy-family">Share with Family</button>
+            </div>
 
-            <!-- Null-safe hidden notes for JS compatibility -->
+            <!-- Null-safe hidden spans for JS compatibility -->
             <div style="display:none;">
+              <span id="action-strip-text"><span id="verdictPill">CLEAR SKIES</span></span>
+              <span id="action-strip"></span>
+              <span id="action-strip-cat">CAT-I</span>
+              <span id="metric-vis"><span id="metricVis">2.3 km</span></span>
+              <span id="metric-temp"><span id="metricTemp">11°C</span></span>
+              <span id="metric-wind"><span id="metricWind">9 km/h</span></span>
               <span id="metric-vis-note"><span id="metricVisNote"></span></span>
               <span id="metric-temp-note"><span id="metricDewNote"></span></span>
               <span id="metric-wind-note"><span id="metricWindNote"></span></span>
@@ -1713,7 +1662,7 @@
         <div class="controls-top-bar">
           <div class="window-section-label">
             <span class="slider-title">When is your flight?</span>
-            <span class="slider-time-badge" id="slider-badge"><span id="scrubberLabel">Right Now</span></span>
+            <span id="scrubberLabel" style="display:none;">Right Now</span>
           </div>
 
           <div class="controls-right-group">
@@ -2556,6 +2505,10 @@
       const destHuman = formatVisHuman(destVisM);
       const visHuman = formatVisHuman(visM);
 
+      const windKmh = Math.round(windKt * 1.852);
+      const windWord = windKmh <= 6 ? 'Calm wind' : (windKmh <= 18 ? 'Light breeze' : windKmh + ' km/h wind');
+      const tempText = tempC.toFixed(0) + '\u00B0C';
+
       if (dest) {
         const origHold = origVisM < reqMin || origVisM <= 120;
         const destHold = destVisM < destReqMin || destVisM <= 120;
@@ -2567,39 +2520,39 @@
           if (headlineWrap) headlineWrap.classList.add('crimson');
           setElText(
             'heroAdvice',
-            d.city + ' (' + origHuman + ', min ' + reqMin + ' m) and ' + dest.city + ' (' + destHuman + ', min ' + destReqMin + ' m) are both below minimums.'
+            d.city + ' (' + origHuman + ') and ' + dest.city + ' (' + destHuman + ') are both below takeoff minimums.'
           );
           setElText('verdictPill', 'ROUTE FOG HOLD');
         } else if (origHold) {
-          setElText('heroHeadline', 'Hold your cab - ' + d.city + ' (' + d.iata + ') is fogged out.');
+          setElText('heroHeadline', 'Hold your cab - ' + d.city + ' is fogged out.');
           if (headlineWrap) headlineWrap.classList.add('crimson');
           setElText(
             'heroAdvice',
-            dest.city + ' (' + dest.iata + ') is ' + destHuman + ', but your origin ' + d.city + ' is down to ' + origHuman + ' (min ' + reqMin + ' m). Expect gate holds at ' + d.iata + '.'
+            dest.city + ' is clear (' + destHuman + '), but ' + d.city + ' is down to ' + origHuman + ' (needs ' + reqMin + ' m). Expect delays at ' + d.iata + '.'
           );
           setElText('verdictPill', 'ORIGIN FOG HOLD');
         } else if (destHold) {
-          setElText('heroHeadline', 'Hold your cab - ' + dest.city + ' (' + dest.iata + ') is fogged out.');
+          setElText('heroHeadline', 'Hold your cab - ' + dest.city + ' is fogged out.');
           if (headlineWrap) headlineWrap.classList.add('crimson');
           setElText(
             'heroAdvice',
-            d.city + ' is clear (' + origHuman + '), but your destination ' + dest.city + ' is down to ' + destHuman + ' (min ' + destReqMin + ' m). Expect a ground hold at ' + d.iata + '.'
+            d.city + ' is clear (' + origHuman + '), but ' + dest.city + ' is down to ' + destHuman + ' (needs ' + destReqMin + ' m). Expect a ground hold at ' + d.iata + '.'
           );
           setElText('verdictPill', 'DEST FOG HOLD');
         } else if (origSlow || destSlow) {
-          const whereSlow = (origSlow && destSlow) ? (d.iata + ' & ' + dest.iata) : (origSlow ? d.city : dest.city);
+          const whereSlow = (origSlow && destSlow) ? (d.city + ' & ' + dest.city) : (origSlow ? d.city : dest.city);
           setElText('heroHeadline', 'Leave early - fog queues at ' + whereSlow + '.');
           if (headlineWrap) headlineWrap.classList.add('amber');
           setElText(
             'heroAdvice',
-            d.city + ' (' + d.iata + ') is ' + origHuman + ' and ' + dest.city + ' (' + dest.iata + ') is ' + destHuman + '. Expect low-visibility spacing delays.'
+            d.city + ' is ' + origHuman + ' and ' + dest.city + ' is ' + destHuman + '. Expect low-visibility spacing delays.'
           );
           setElText('verdictPill', 'ROUTE FOG QUEUES');
         } else {
           setElText('heroHeadline', 'Both ends clear - leave on time.');
           setElText(
             'heroAdvice',
-            d.city + ' (' + d.iata + ') is ' + origHuman + ' and ' + dest.city + ' (' + dest.iata + ') is ' + destHuman + '. Takeoffs and landings are running smoothly.'
+            d.city + ' (' + origHuman + ') and ' + dest.city + ' (' + destHuman + ') are running smoothly.'
           );
           setElText('verdictPill', 'ROUTE CLEAR');
         }
@@ -2608,7 +2561,7 @@
         if (headlineWrap) headlineWrap.classList.add('crimson');
         setElText(
           'heroAdvice',
-          'Visibility is down to ' + visHuman + ' at ' + d.city + ' (minimum required is ' + reqMin + ' m). Expect gate holds and departure delays.'
+          'Visibility is down to ' + visHuman + ' (plane needs ' + reqMin + ' m) \u00B7 ' + tempText + '. Expect gate holds and delays.'
         );
         setElText('verdictPill', 'DENSE FOG HOLD');
       } else if (visM < 800) {
@@ -2616,55 +2569,22 @@
         if (headlineWrap) headlineWrap.classList.add('amber');
         setElText(
           'heroAdvice',
-          'Visibility is ' + visHuman + ' across ' + d.city + ' airport. Planes are spacing out under low-visibility procedures.'
+          'Visibility is ' + visHuman + ' \u00B7 ' + tempText + '. Low-visibility queues are building at ' + d.city + '.'
         );
         setElText('verdictPill', 'SLOW FOG QUEUES');
       } else {
         setElText('heroHeadline', "You're good to leave on time.");
         setElText(
           'heroAdvice',
-          'Visibility is ' + visHuman + ' across ' + d.city + ' airport. Takeoffs and landings are running smoothly.'
+          visHuman + ' visibility \u00B7 ' + tempText + ' \u00B7 ' + windWord + '. Takeoffs and landings are running smoothly.'
         );
         setElText('verdictPill', 'CLEAR SKIES');
       }
 
       setElText('action-strip-cat', formatCat(d.cat_category));
-
-      const catPill = document.getElementById('telemetryCatPill');
-      if (catPill) {
-        catPill.classList.remove('cat-warn', 'cat-hold');
-        if (visM < (dest ? Math.min(reqMin, destReqMin) : reqMin) || visM <= 120) {
-          catPill.textContent = 'FOG HOLD';
-          catPill.classList.add('cat-hold');
-        } else if (visM < 800) {
-          catPill.textContent = 'HAZY';
-          catPill.classList.add('cat-warn');
-        } else {
-          catPill.textContent = 'CLEAR';
-        }
-      }
-
       setElText('metricVis', dest ? (d.iata + ' ' + origHuman) : visHuman);
-      setElText(
-        'metricVisNote',
-        'Runway minimum: ' + reqMin + ' m (' + (state.planeMode === 'regional' ? 'Regional' : 'Jet') + ')'
-      );
-
-      setElText('metricTemp', tempC.toFixed(0) + '\u00B0C');
-      setElText('telemetryDew', spreadC <= 1.5 ? 'Fog forming' : (spreadC <= 3.0 ? 'Mist risk' : 'Low fog risk'));
-      setElText(
-        'metricDewNote',
-        'Dew gap ' + spreadC.toFixed(1) + ' C (' + (spreadC <= 1.5 ? 'dense mist risk' : 'low fog risk') + ')'
-      );
-
-      const windKmh = Math.round(windKt * 1.852);
+      setElText('metricTemp', tempText);
       setElText('metricWind', windKmh + ' km/h');
-      setElText('telemetryWindDesc', windKmh <= 6 ? 'Calm' : (windKmh <= 18 ? 'Light breeze' : 'Breezy'));
-      setElText('telemetryRoute', dest ? (d.iata + ' -> ' + dest.iata) : (d.city || d.iata));
-      setElText(
-        'metricWindNote',
-        windKt <= 3 ? 'Calm air traps winter fog' : 'Light breeze dispersing mist'
-      );
 
       if (isFutureSlot) {
         setElText('scrubberLabel', '+' + idx + ' hrs (' + formatTimeIst(burnoff[idx].time_utc) + ') | ' + visHuman);
@@ -2674,17 +2594,7 @@
 
       renderWindowCards(d, reqMin);
 
-      // Update Plain-English Takeoff Clearance Bar
-      if (dest) {
-        const useOrig = origVisM <= destVisM;
-        const rulerIata = useOrig ? d.iata : dest.iata;
-        const rulerReq = useOrig ? reqMin : destReqMin;
-        updateRvrRuler(visM, rulerReq, 'Bottleneck ' + rulerIata);
-      } else {
-        updateRvrRuler(visM, reqMin, isFutureSlot ? 'Forecast' : 'Right now');
-      }
-
-      // Exact IST Cab Wake-Up Advisory
+      // Show Cab Advisory ONLY when there is actual fog/haze (zero noise on clear days)
       const cabAdv = computeCabAdvisory(d, dest, reqMin, destReqMin);
       const leadNote = document.getElementById('leadtime-note');
       if (leadNote) {
@@ -2963,9 +2873,9 @@
           const msg = buildFamilyUpdateText();
           if (!msg) return;
           await copyTextWithFallback(msg);
-          copyFamilyBtn.textContent = 'Copied (EN/HI)';
+          copyFamilyBtn.textContent = 'Copied';
           setTimeout(() => {
-            copyFamilyBtn.textContent = 'Copy Family Update';
+            copyFamilyBtn.textContent = 'Share with Family';
           }, 2200);
         });
       }
