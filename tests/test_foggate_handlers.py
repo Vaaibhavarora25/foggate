@@ -377,3 +377,127 @@ def test_rail_watch_and_live_push_format(monkeypatch) -> None:
         assert "Rail Alert" in req.headers["Title"]
         assert "NDLS->LKO" in req.headers["Title"]
         assert b"50 km/h" in req.data
+
+
+def test_rail_hubs_endpoint_and_ten_junctions(monkeypatch) -> None:
+    from foggate import handlers
+    from foggate.icao_parser import RAIL_HUBS
+
+    expected = {"NDLS", "CNB", "PRYJ", "UMB", "LKO", "PNBE", "AGC", "ASR", "JP", "JAT"}
+    assert set(RAIL_HUBS.keys()) == expected
+    assert len(RAIL_HUBS) == 10
+
+    def _fake_rail_snaps(codes=None, existing_airports=None):
+        out = []
+        for code in codes or list(RAIL_HUBS.keys()):
+            m = RAIL_HUBS[code]
+            out.append(
+                {
+                    "station_code": code,
+                    "station_name": m["station_name"],
+                    "short_label": m["short_label"],
+                    "city": m["city"],
+                    "icao": m["metar_icao"] or code,
+                    "platforms": m["platforms"],
+                    "platform_transfer_min": m["platform_transfer_min"],
+                    "backup_services": list(m["backup_services"]),
+                    "next_services": m["next_services"],
+                    "effective_rvr_m": 600 if code == "CNB" else 1800,
+                    "temp_c": 12.0,
+                    "dew_c": 11.0,
+                    "dew_point_spread_c": 1.0,
+                    "wind_kt": 4,
+                    "cat_category": "CAT_I" if code == "CNB" else "NORMAL",
+                    "hourly_burnoff": [],
+                    "data_source": "mock",
+                }
+            )
+        return out
+
+    monkeypatch.setattr(handlers, "assemble_rail_hub_snapshots", _fake_rail_snaps)
+    handlers._clear_rail_cache()
+
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+    hubs_resp = handle_api_request(_ev("GET", "/api/rail/hubs"), store=store, aws_suite=suite)
+    assert hubs_resp["statusCode"] == 200
+    hubs_body = json.loads(hubs_resp["body"])
+    assert hubs_body["count"] == 10
+    assert len(hubs_body["rail_hubs"]) == 10
+
+    conn_resp = handle_api_request(
+        _ev(
+            "POST",
+            "/api/rail/connection",
+            {"origin": "NDLS", "dest": "CNB", "layover_min": 45, "data_age_min": 75},
+        ),
+        store=store,
+        aws_suite=suite,
+    )
+    assert conn_resp["statusCode"] == 200
+    cb = json.loads(conn_resp["body"])
+    assert cb["station_code"] == "NDLS"
+    assert cb["transfer_station_code"] == "CNB"
+    assert cb["platform_transfer_min"] == 14
+    assert cb["platforms"] == 10
+    assert cb["connection_status"] == "LIKELY_MISSED"
+    assert len(cb["backup_services"]) == 2
+    assert "12302 Howrah Rajdhani" in cb["advice"]
+    assert cb["reference_stations_count"] == 10
+
+
+def test_rail_watch_and_replay_dispatch(monkeypatch) -> None:
+    from foggate import handlers
+
+    monkeypatch.setattr(handlers, "assemble_rail_hub_snapshots", lambda codes=None, existing_airports=None: [])
+    handlers._clear_rail_cache()
+
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+
+    w1 = handle_api_request(
+        _ev(
+            "POST",
+            "/api/watches",
+            {
+                "icao": "NDLS",
+                "dest_icao": "CNB",
+                "travel_mode": "trains",
+                "flight_number": "12302 -> 12418",
+                "passenger_contact": "rail-fan@example.com",
+                "idempotency_key": "idem-ndls-cnb-1",
+            },
+        ),
+        store=store,
+        aws_suite=suite,
+    )
+    assert w1["statusCode"] == 201
+
+    w2 = handle_api_request(
+        _ev(
+            "POST",
+            "/api/watches",
+            {
+                "icao": "NDLS",
+                "dest_icao": "CNB",
+                "travel_mode": "trains",
+                "flight_number": "12302 -> 12418",
+                "passenger_contact": "rail-fan@example.com",
+                "idempotency_key": "idem-ndls-cnb-1",
+            },
+        ),
+        store=store,
+        aws_suite=suite,
+    )
+    assert w2["statusCode"] == 409
+
+    replay = handle_api_request(
+        _ev("POST", "/api/replay", {"icao": "VIDP"}),
+        store=store,
+        aws_suite=suite,
+    )
+    assert replay["statusCode"] == 200
+    assert json.loads(replay["body"])["alerts_dispatched"] == 1
+    assert suite.enqueued_alerts[0]["flight_number"] == "12302 -> 12418"
+    assert suite.enqueued_alerts[0]["travel_mode"] == "trains"
+    assert suite.enqueued_alerts[0]["dest_icao"] == "CNB"

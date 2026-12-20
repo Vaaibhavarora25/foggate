@@ -1839,9 +1839,10 @@
               <rect x="108" y="54" width="12" height="6" fill="#fbbf24"/>
               <rect x="128" y="54" width="12" height="6" fill="#fbbf24"/>
               <rect x="148" y="54" width="12" height="6" fill="#fbbf24"/>
-              <!-- Junction Nameplate Board (Amber Indian Railways style) -->
-              <rect x="68" y="49" width="26" height="4" fill="#fbbf24"/>
-              <rect x="70" y="50" width="22" height="2" fill="#0b1628"/>
+              <!-- Junction Nameplate Board (Amber Indian Railways style, dynamic station code) -->
+              <rect x="64" y="48" width="34" height="7" fill="#fbbf24"/>
+              <rect x="65" y="49" width="32" height="5" fill="#fbbf24" stroke="#0b1628" stroke-width="0.6"/>
+              <text id="pixelRailNameplate" x="81" y="53.2" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="4.6" font-weight="800" fill="#0b1628">CNB</text>
               <!-- Platform Deck & Hanging Warm Lamps -->
               <rect x="48" y="67" width="158" height="3" fill="#94a3b8"/>
               <rect x="76" y="48" width="4" height="2" fill="#fde68a"/>
@@ -2178,6 +2179,8 @@
     const state = {
       currentIcao: 'VIDP',
       destIcao: '',
+      currentRailCode: 'NDLS',
+      destRailCode: 'CNB',
       travelMode: 'flights', // 'flights' | 'trains'
       railLayoverMin: 45,
       railDataAgeMin: 5,
@@ -2185,25 +2188,115 @@
       scrubIndex: 0,
       airportData: null,
       airportsByIcao: {},
+      railHubsByCode: {},
       health: null,
       map: null,
       mapLayerGroup: null
     };
 
-    const RAIL_STATIONS = {
-      VIDP: { code: 'NDLS', name: 'New Delhi', transferMin: 18, next: 'Later Shatabdi / Rajdhani / Vande Bharat window (+2-4 hrs)' },
-      VICG: { code: 'CDG', name: 'Chandigarh Jn', transferMin: 8, next: 'Next Kalka-Delhi Shatabdi / Jan Shatabdi window (+2-3 hrs)' },
-      VIAR: { code: 'ASR', name: 'Amritsar Jn', transferMin: 10, next: 'Next Swarna Shatabdi / Shan-e-Punjab window (+2-4 hrs)' },
-      VILK: { code: 'LKO', name: 'Lucknow NR', transferMin: 12, next: 'Next Tejas / Gomti / Mail Express window (+2-4 hrs)' },
-      VIJP: { code: 'JP', name: 'Jaipur Jn', transferMin: 10, next: 'Next Ajmer Shatabdi / Double Decker window (+2-3 hrs)' },
-      VISR: { code: 'JAT', name: 'Jammu Tawi', transferMin: 12, next: 'Next Vande Bharat / Jammu Mail window (+3-5 hrs)' }
+    const FLIGHT_TOP_NAV = [
+      ['VIDP', 'Delhi'],
+      ['VICG', 'Chandigarh'],
+      ['VIAR', 'Amritsar'],
+      ['VILK', 'Lucknow'],
+      ['VIJP', 'Jaipur'],
+      ['VISR', 'Srinagar']
+    ];
+
+    const RAIL_TOP_NAV = ['NDLS', 'CNB', 'PRYJ', 'UMB', 'LKO', 'PNBE'];
+    const RAIL_HUB_ORDER = ['NDLS', 'CNB', 'PRYJ', 'UMB', 'LKO', 'PNBE', 'AGC', 'ASR', 'JP', 'JAT'];
+
+    const RAIL_HUB_META = {
+      NDLS: { code: 'NDLS', short: 'New Delhi', name: 'New Delhi', metarIcao: 'VIDP', platforms: 16, transferMin: 18, backups: ['12004 Swarna Shatabdi (+2h, ref)', '22436 Vande Bharat Exp (+3h, ref)'] },
+      CNB:  { code: 'CNB',  short: 'Kanpur',    name: 'Kanpur Central', metarIcao: '', platforms: 10, transferMin: 14, backups: ['12302 Howrah Rajdhani (+2h, ref)', '12418 Prayagraj Exp (+3h, ref)'] },
+      PRYJ: { code: 'PRYJ', short: 'Prayagraj', name: 'Prayagraj Jn', metarIcao: '', platforms: 10, transferMin: 14, backups: ['22436 Varanasi Vande Bharat (+2h, ref)', '12310 Rajdhani Exp (+3h, ref)'] },
+      UMB:  { code: 'UMB',  short: 'Ambala',    name: 'Ambala Cantt', metarIcao: 'VICG', platforms: 7, transferMin: 11, backups: ['12012 Kalka Shatabdi (+2h, ref)', '12058 Jan Shatabdi (+3h, ref)'] },
+      LKO:  { code: 'LKO',  short: 'Lucknow',   name: 'Lucknow NR', metarIcao: 'VILK', platforms: 9, transferMin: 12, backups: ['82502 Tejas Express (+2h, ref)', '12420 Gomti Express (+3h, ref)'] },
+      PNBE: { code: 'PNBE', short: 'Patna',     name: 'Patna Jn', metarIcao: 'VEPT', platforms: 10, transferMin: 14, backups: ['12394 Sampoorna Kranti (+2h, ref)', '12310 Tejas Rajdhani (+3h, ref)'] },
+      AGC:  { code: 'AGC',  short: 'Agra',      name: 'Agra Cantt', metarIcao: 'VIAG', platforms: 6, transferMin: 10, backups: ['12050 Gatimaan Express (+2h, ref)', '20172 Vande Bharat (+3h, ref)'] },
+      ASR:  { code: 'ASR',  short: 'Amritsar',  name: 'Amritsar Jn', metarIcao: 'VIAR', platforms: 7, transferMin: 10, backups: ['12030 Swarna Shatabdi (+2h, ref)', '12498 Shan-e-Punjab (+3h, ref)'] },
+      JP:   { code: 'JP',   short: 'Jaipur',    name: 'Jaipur Jn', metarIcao: 'VIJP', platforms: 7, transferMin: 10, backups: ['12016 Ajmer Shatabdi (+2h, ref)', '12986 Double Decker (+3h, ref)'] },
+      JAT:  { code: 'JAT',  short: 'Jammu',     name: 'Jammu Tawi', metarIcao: 'VIJU', platforms: 3, transferMin: 10, backups: ['22440 Katra Vande Bharat (+3h, ref)', '12426 Jammu Rajdhani (+4h, ref)'] }
     };
+
+    const ICAO_TO_RAIL_CODE = {
+      VIDP: 'NDLS',
+      VICG: 'UMB',
+      VIAR: 'ASR',
+      VILK: 'LKO',
+      VIJP: 'JP',
+      VISR: 'JAT',
+      VIJU: 'JAT',
+      VIAG: 'AGC',
+      VEPT: 'PNBE'
+    };
+
+    function getRailSnap(code) {
+      const c = String(code || 'NDLS').toUpperCase();
+      if (state.railHubsByCode[c]) return state.railHubsByCode[c];
+      const meta = RAIL_HUB_META[c] || RAIL_HUB_META.NDLS;
+      const fallbackAp = (meta.metarIcao && state.airportsByIcao[meta.metarIcao]) || state.airportData;
+      return fallbackAp ? Object.assign({
+        station_code: meta.code,
+        station_name: meta.name,
+        short_label: meta.short,
+        platforms: meta.platforms,
+        platform_transfer_min: meta.transferMin,
+        backup_services: meta.backups
+      }, fallbackAp) : {
+        station_code: meta.code,
+        station_name: meta.name,
+        short_label: meta.short,
+        platforms: meta.platforms,
+        platform_transfer_min: meta.transferMin,
+        backup_services: meta.backups,
+        effective_rvr_m: 2000,
+        temp_c: 14,
+        dew_point_spread_c: 4,
+        wind_kt: 4,
+        cat_category: 'NORMAL',
+        hourly_burnoff: [],
+        is_replay: false
+      };
+    }
+
+    function getActiveRailOrigin() {
+      return getRailSnap(state.currentRailCode);
+    }
+
+    function getActiveRailDest() {
+      if (!state.destRailCode || state.destRailCode === state.currentRailCode) return null;
+      return getRailSnap(state.destRailCode);
+    }
+
+    function renderCityPills() {
+      const container = document.getElementById('city-pills');
+      if (!container) return;
+      const tr = state.travelMode === 'trains';
+      container.setAttribute('aria-label', tr ? 'North India Railway Junctions' : 'North India Airports');
+      const hiddenSpan = '<span id="cityPills" style="display:none;"></span>';
+      if (tr) {
+        container.innerHTML = hiddenSpan + RAIL_TOP_NAV.map((code) => {
+          const meta = RAIL_HUB_META[code];
+          const activeCls = state.currentRailCode === code ? ' active' : '';
+          return '<button type="button" class="city-pill' + activeCls + '" data-rail="' + code + '">' + meta.short + '</button>';
+        }).join('');
+      } else {
+        container.innerHTML = hiddenSpan + FLIGHT_TOP_NAV.map(([icao, label]) => {
+          const activeCls = state.currentIcao === icao ? ' active' : '';
+          return '<button type="button" class="city-pill' + activeCls + '" data-icao="' + icao + '">' + label + '</button>';
+        }).join('');
+      }
+      updateCityPillStatuses();
+    }
 
     let railApiSeq = 0;
 
-    function computeRailVerdictLocal(d, dest, visM) {
-      const origR = RAIL_STATIONS[d.icao] || RAIL_STATIONS.VIDP;
-      const destR = dest ? RAIL_STATIONS[dest.icao] : null;
+    function computeRailVerdictLocal(origSnap, destSnap, visM) {
+      const oCode = (origSnap && origSnap.station_code) || state.currentRailCode || 'NDLS';
+      const origR = RAIL_HUB_META[oCode] || RAIL_HUB_META.NDLS;
+      const dCode = destSnap ? (destSnap.station_code || state.destRailCode || '') : '';
+      const destR = dCode && dCode !== origR.code ? (RAIL_HUB_META[dCode] || null) : null;
       const transferR = destR || origR;
       const routeCode = destR ? (origR.code + ' -> ' + destR.code) : origR.code;
       const speedCap = visM >= 800 ? 110 : (visM >= 200 ? 75 : 50);
@@ -2219,7 +2312,10 @@
         layover + 'm transfer - ' + delayMin + 'm fog delay - ' +
         transferR.transferMin + 'm ' + transferR.code + ' walk - ' +
         staleBuf + 'm update buffer = ' + (margin >= 0 ? '+' : '') + margin + 'm margin';
-      const kicker = destR ? (origR.name.toUpperCase() + ' -> ' + destR.name.toUpperCase()) : (origR.name.toUpperCase() + ' (' + origR.code + ')');
+      const kicker = destR
+        ? (origR.name.toUpperCase() + ' -> ' + destR.name.toUpperCase())
+        : (origR.name.toUpperCase() + ' (' + origR.code + ')');
+      const backups = transferR.backups.join(' \u00B7 ');
       if (margin < 0) {
         return {
           status: 'LIKELY_MISSED',
@@ -2227,8 +2323,9 @@
           mathClass: 'missed',
           mathLine: mathLine,
           kicker: kicker,
+          transferCode: transferR.code,
           headline: 'Connection at risk - Leg 1 delayed ~' + delayMin + ' min.',
-          advice: speedReason + '. Plan for: ' + transferR.next + '.',
+          advice: speedReason + '. Next at ' + transferR.code + ' (' + transferR.platforms + ' PF \u00B7 ' + transferR.transferMin + 'm walk): ' + backups + '.',
           pill: 'RAIL FOG HOLD'
         };
       }
@@ -2239,8 +2336,9 @@
           mathClass: 'risk',
           mathLine: mathLine,
           kicker: kicker,
+          transferCode: transferR.code,
           headline: 'Tight transfer - only ' + margin + ' min margin left.',
-          advice: speedReason + '. Consider backup: ' + transferR.next + '.',
+          advice: speedReason + '. Backups at ' + transferR.code + ' (' + transferR.platforms + ' PF \u00B7 ' + transferR.transferMin + 'm walk): ' + backups + '.',
           pill: 'TIGHT TRANSFER'
         };
       }
@@ -2250,22 +2348,25 @@
         mathClass: '',
         mathLine: mathLine,
         kicker: kicker,
+        transferCode: transferR.code,
         headline: 'Your train connection looks safe.',
-        advice: routeCode + ' (' + formatVisHuman(visM) + ') \u00B7 ' + speedCap + ' km/h max express speed.',
+        advice: routeCode + ' (' + formatVisHuman(visM) + ') \u00B7 ' + speedCap + ' km/h max express speed \u00B7 ' + transferR.code + ' (' + transferR.platforms + ' PF).',
         pill: 'CONNECTION SAFE'
       };
     }
 
-    async function syncLiveRailFromBackend(d, dest) {
-      if (state.travelMode !== 'trains' || state.scrubIndex !== 0 || !d) return;
+    async function syncLiveRailFromBackend(origSnap, destSnap) {
+      if (state.travelMode !== 'trains' || state.scrubIndex !== 0) return;
+      const origCode = (origSnap && origSnap.station_code) || state.currentRailCode || 'NDLS';
+      const destCode = destSnap ? ((destSnap.station_code) || state.destRailCode || '') : '';
       const mySeq = ++railApiSeq;
       try {
         const resp = await fetch('/api/rail/connection', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            origin: d.icao,
-            dest: dest ? dest.icao : '',
+            origin: origCode,
+            dest: destCode,
             layover_min: Number(state.railLayoverMin || 45),
             data_age_min: Number(state.railDataAgeMin || 5)
           })
@@ -2283,6 +2384,8 @@
         }
         if (apiRes.headline) setElText('heroHeadline', apiRes.headline);
         if (apiRes.advice) setElText('heroAdvice', apiRes.advice);
+        const plate = document.getElementById('pixelRailNameplate');
+        if (plate && apiRes.transfer_station_code) plate.textContent = apiRes.transfer_station_code;
       } catch (_err) {
         // Optimistic local calculation remains visible
       }
@@ -2624,16 +2727,21 @@
       const headline = headlineEl ? headlineEl.textContent.trim() : '';
 
       if (state.travelMode === 'trains') {
-        const oR = RAIL_STATIONS[d.icao] || RAIL_STATIONS.VIDP;
-        const dR = dest ? RAIL_STATIONS[dest.icao] : null;
+        const oSnap = getActiveRailOrigin();
+        const dSnap = getActiveRailDest();
+        const rOrigVis = Number(oSnap.effective_rvr_m || 0);
+        const rDestVis = dSnap ? Number(dSnap.effective_rvr_m || 0) : rOrigVis;
+        const rMinVis = dSnap ? Math.min(rOrigVis, rDestVis) : rOrigVis;
+        const oR = RAIL_HUB_META[oSnap.station_code] || RAIL_HUB_META.NDLS;
+        const dR = dSnap ? RAIL_HUB_META[dSnap.station_code] : null;
         const rTag = dR ? (oR.code + ' -> ' + dR.code) : oR.code;
-        const speedCap = minVis >= 800 ? 110 : (minVis >= 200 ? 75 : 50);
-        const rv = computeRailVerdictLocal(d, dest, minVis);
+        const speedCap = rMinVis >= 800 ? 110 : (rMinVis >= 200 ? 75 : 50);
+        const rv = computeRailVerdictLocal(oSnap, dSnap, rMinVis);
         return [
           'FogGate Train Check (' + rTag + '):',
-          headline + ' (' + formatVisHuman(minVis) + ', max ' + speedCap + ' km/h)',
+          headline + ' (' + formatVisHuman(rMinVis) + ', max ' + speedCap + ' km/h)',
           'Advice: ' + rv.advice,
-          'Hindi: ' + oR.name + ' route par abhi drishyata ' + formatVisHuman(minVis) + ' hai (max raftaar ' + speedCap + ' km/h). Platform time aur train status check karke hi niklein.'
+          'Hindi: ' + oR.name + ' route par abhi drishyata ' + formatVisHuman(rMinVis) + ' hai (max raftaar ' + speedCap + ' km/h). Platform time aur train status check karke hi niklein.'
         ].join('\n');
       }
 
@@ -2728,11 +2836,11 @@
       return base;
     }
 
-    function renderWindowCards(d, reqMin) {
+    function renderWindowCards(d, reqMin, destOverride) {
       const container = document.getElementById('windowCards');
       if (!container || !d) return;
 
-      const dest = getActiveDest();
+      const dest = destOverride !== undefined ? destOverride : getActiveDest();
       const destReqMin = dest ? getAirportReqMin(dest) : reqMin;
       const burnoff = Array.isArray(d.hourly_burnoff) ? d.hourly_burnoff : [];
       const liveVisM = dest
@@ -2876,11 +2984,12 @@
     }
 
     function updateCityPillStatuses() {
+      const tr = state.travelMode === 'trains';
       document.querySelectorAll('.city-pill').forEach((btn) => {
         btn.classList.remove('status-fog', 'status-haze', 'status-clear');
-        const ap = state.airportsByIcao[btn.dataset.icao];
-        if (!ap) return;
-        const v = Number(ap.effective_rvr_m || 0);
+        const snap = tr ? state.railHubsByCode[btn.dataset.rail] : state.airportsByIcao[btn.dataset.icao];
+        if (!snap) return;
+        const v = Number(snap.effective_rvr_m || 0);
         if (v < 200) btn.classList.add('status-fog');
         else if (v < 800) btn.classList.add('status-haze');
         else btn.classList.add('status-clear');
@@ -2974,10 +3083,11 @@
     }
 
     function renderHero() {
-      const d = state.airportData;
+      const isTrainMode = state.travelMode === 'trains';
+      const d = isTrainMode ? getActiveRailOrigin() : state.airportData;
       if (!d) return;
 
-      const dest = getActiveDest();
+      const dest = isTrainMode ? getActiveRailDest() : getActiveDest();
       const swapBtn = document.getElementById('btn-swap-route');
       if (swapBtn) swapBtn.style.display = dest ? 'inline-block' : 'none';
 
@@ -2990,8 +3100,8 @@
       const destVisM = dest ? (isFutureSlot ? getSlotVis(dest, idx) : Number(dest.effective_rvr_m)) : origVisM;
       const visM = dest ? Math.min(origVisM, destVisM) : origVisM;
 
-      const tempC = isFutureSlot ? Number(burnoff[idx].temp_c) : Number(d.temp_c);
-      const spreadC = isFutureSlot ? Number(burnoff[idx].dew_spread_c) : Number(d.dew_point_spread_c);
+      const tempC = isFutureSlot ? Number(burnoff[idx].temp_c) : Number(d.temp_c || 14);
+      const spreadC = isFutureSlot ? Number(burnoff[idx].dew_spread_c) : Number(d.dew_point_spread_c || 4);
       const windKt = Number(d.wind_kt || 0);
 
       const reqMin = getAirportReqMin(d);
@@ -3000,7 +3110,6 @@
       // Sync pixel-art sky palette, stars/moon, and runway markers to IST hour of active window
       applySkyForTime(getIstHourForSlot(d, dest, idx), visM);
 
-      const isTrainMode = state.travelMode === 'trains';
       const labelCity = CITY_LABELS[d.icao] || ((d.city || d.icao) + ' Airport');
       const kickerText = dest
         ? ((d.city || d.icao).toUpperCase() + ' -> ' + (dest.city || dest.icao).toUpperCase())
@@ -3026,6 +3135,8 @@
         if (rv.tone && headlineWrap) headlineWrap.classList.add(rv.tone);
         setElText('heroAdvice', rv.advice);
         setElText('verdictPill', rv.pill);
+        const plate = document.getElementById('pixelRailNameplate');
+        if (plate && rv.transferCode) plate.textContent = rv.transferCode;
         if (mathStrip) {
           mathStrip.style.display = 'block';
           mathStrip.textContent = rv.mathLine;
@@ -3126,7 +3237,7 @@
         setElText('scrubberLabel', 'Right Now (' + visHuman + ')');
       }
 
-      renderWindowCards(d, reqMin);
+      renderWindowCards(d, reqMin, dest);
 
       // Show Cab Advisory ONLY when there is actual fog/haze (zero noise on clear days)
       const cabAdv = computeCabAdvisory(d, dest, reqMin, destReqMin);
@@ -3167,15 +3278,15 @@
       }
 
       if (isTrainMode) {
-        const oR = RAIL_STATIONS[d.icao] || RAIL_STATIONS.VIDP;
-        const dR = dest ? RAIL_STATIONS[dest.icao] : null;
+        const oR = RAIL_HUB_META[d.station_code] || RAIL_HUB_META.NDLS;
+        const dR = dest ? RAIL_HUB_META[dest.station_code] : null;
         setElText('watch-airport-badge', dR ? (oR.code + ' -> ' + dR.code) : oR.code);
       } else {
         setElText('watch-airport-badge', dest ? (d.iata + ' -> ' + dest.iata) : (d.city || d.icao).toUpperCase());
       }
 
       updatePixelFog(visM);
-      renderTechnicalDetails(d);
+      renderTechnicalDetails(isTrainMode ? (state.airportData || d) : d);
     }
 
     function renderTechnicalDetails(d) {
@@ -3265,10 +3376,27 @@
       });
     }
 
+    async function loadRailHubs(forceRefresh) {
+      try {
+        const url = forceRefresh ? '/api/rail/hubs?refresh=1' : '/api/rail/hubs';
+        const rRes = await fetch(url);
+        if (rRes.ok) {
+          const data = await rRes.json();
+          (data.rail_hubs || []).forEach((hub) => {
+            if (hub && hub.station_code) state.railHubsByCode[hub.station_code] = hub;
+          });
+          updateCityPillStatuses();
+        }
+      } catch (_err) {
+        // Fallback metadata covers UI gracefully if rail hub fetch fails
+      }
+    }
+
     async function loadHealthAndSummary() {
       const [hRes, aRes] = await Promise.all([
         fetch('/api/health'),
-        fetch('/api/airports')
+        fetch('/api/airports'),
+        loadRailHubs(false)
       ]);
       if (hRes.ok) {
         state.health = await hRes.json();
@@ -3280,6 +3408,33 @@
         });
         updateCityPillStatuses();
       }
+    }
+
+    async function loadRailHubDetail(code) {
+      const prevOrigin = state.currentRailCode;
+      state.currentRailCode = RAIL_HUB_META[code] ? code : 'NDLS';
+      state.scrubIndex = 0;
+
+      if (state.destRailCode && state.destRailCode === state.currentRailCode) {
+        state.destRailCode = (prevOrigin && prevOrigin !== state.currentRailCode) ? prevOrigin : (state.currentRailCode === 'NDLS' ? 'CNB' : 'NDLS');
+      }
+      if (typeof window.__refreshDestLabels === 'function') window.__refreshDestLabels();
+
+      document.querySelectorAll('.city-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.rail === state.currentRailCode);
+      });
+
+      const meta = RAIL_HUB_META[state.currentRailCode];
+      if (meta && meta.metarIcao && CITY_LABELS[meta.metarIcao]) {
+        const res = await fetch('/api/airports/' + encodeURIComponent(meta.metarIcao));
+        if (res.ok) {
+          const detail = await res.json();
+          state.airportData = detail;
+          if (detail && detail.icao) state.airportsByIcao[detail.icao] = detail;
+        }
+      }
+      renderHero();
+      await loadWatches();
     }
 
     async function loadAirportDetail(icao) {
@@ -3311,7 +3466,8 @@
     }
 
     async function loadWatches() {
-      const res = await fetch('/api/watches?icao=' + encodeURIComponent(state.currentIcao));
+      const qKey = state.travelMode === 'trains' ? state.currentRailCode : state.currentIcao;
+      const res = await fetch('/api/watches?icao=' + encodeURIComponent(qKey));
       if (!res.ok) return;
       const data = await res.json();
       const list = document.getElementById('watches-list');
@@ -3322,8 +3478,8 @@
         const chip = document.createElement('span');
         chip.className = 'watch-chip';
         const isRailW = w.travel_mode === 'trains';
-        const codeOf = (ic) => (isRailW && RAIL_STATIONS[ic]) ? RAIL_STATIONS[ic].code : ic;
-        const origLbl = codeOf(w.icao || state.currentIcao);
+        const codeOf = (ic) => (isRailW && ICAO_TO_RAIL_CODE[ic]) ? ICAO_TO_RAIL_CODE[ic] : ic;
+        const origLbl = codeOf(w.icao || qKey);
         const routeTag = (w.dest_icao && w.dest_icao !== w.icao)
           ? (origLbl + ' -> ' + codeOf(w.dest_icao))
           : origLbl;
@@ -3340,7 +3496,10 @@
       if (cityPillsEl) {
         cityPillsEl.addEventListener('click', (e) => {
           const btn = e.target.closest('.city-pill');
-          if (btn && btn.dataset.icao) {
+          if (!btn) return;
+          if (btn.dataset.rail) {
+            loadRailHubDetail(btn.dataset.rail);
+          } else if (btn.dataset.icao) {
             loadAirportDetail(btn.dataset.icao);
           }
         });
@@ -3349,7 +3508,11 @@
       const destSelectEl = document.getElementById('dest-select');
       if (destSelectEl) {
         destSelectEl.addEventListener('change', () => {
-          state.destIcao = destSelectEl.value || '';
+          if (state.travelMode === 'trains') {
+            state.destRailCode = destSelectEl.value || '';
+          } else {
+            state.destIcao = destSelectEl.value || '';
+          }
           renderHero();
         });
       }
@@ -3357,6 +3520,14 @@
       const swapRouteBtn = document.getElementById('btn-swap-route');
       if (swapRouteBtn) {
         swapRouteBtn.addEventListener('click', async () => {
+          if (state.travelMode === 'trains') {
+            if (!state.destRailCode || state.destRailCode === state.currentRailCode) return;
+            const prevOrigin = state.currentRailCode;
+            const newOrigin = state.destRailCode;
+            state.destRailCode = prevOrigin;
+            await loadRailHubDetail(newOrigin);
+            return;
+          }
           if (!state.destIcao || state.destIcao === state.currentIcao) return;
           const prevOrigin = state.currentIcao;
           const newOrigin = state.destIcao;
@@ -3381,47 +3552,53 @@
       function refreshDestLabels() {
         if (!destSelectEl) return;
         const tr = state.travelMode === 'trains';
-        const prev = state.destIcao === state.currentIcao ? '' : state.destIcao;
-        state.destIcao = prev;
-        const opts = tr
-          ? [
-              ['', 'Add second leg...'],
-              ['VIDP', 'To: New Delhi (NDLS)'],
-              ['VICG', 'To: Chandigarh (CDG)'],
-              ['VIAR', 'To: Amritsar (ASR)'],
-              ['VILK', 'To: Lucknow (LKO)'],
-              ['VIJP', 'To: Jaipur (JP)'],
-              ['VISR', 'To: Jammu Tawi (JAT)']
-            ]
-          : [
-              ['', 'Add destination...'],
-              ['VIDP', 'To: Delhi (DEL)'],
-              ['VICG', 'To: Chandigarh (IXC)'],
-              ['VIAR', 'To: Amritsar (ATQ)'],
-              ['VILK', 'To: Lucknow (LKO)'],
-              ['VIJP', 'To: Jaipur (JAI)'],
-              ['VISR', 'To: Srinagar (SXR)']
-            ];
         destSelectEl.innerHTML = '';
-        opts.forEach(([val, label]) => {
-          const o = document.createElement('option');
-          o.value = val;
-          o.textContent = label;
-          if (val && val === state.currentIcao) o.disabled = true;
-          destSelectEl.appendChild(o);
-        });
-        destSelectEl.value = prev;
+        if (tr) {
+          const prev = state.destRailCode === state.currentRailCode ? '' : state.destRailCode;
+          state.destRailCode = prev;
+          destSelectEl.setAttribute('aria-label', 'Transfer railway junction');
+          const ph = document.createElement('option');
+          ph.value = '';
+          ph.textContent = 'Single station...';
+          destSelectEl.appendChild(ph);
+          RAIL_HUB_ORDER.forEach((code) => {
+            const m = RAIL_HUB_META[code];
+            const o = document.createElement('option');
+            o.value = code;
+            o.textContent = 'Via: ' + m.name + ' (' + m.code + ' \u00B7 ' + m.platforms + ' PF)';
+            if (code === state.currentRailCode) o.disabled = true;
+            destSelectEl.appendChild(o);
+          });
+          destSelectEl.value = prev;
+        } else {
+          const prev = state.destIcao === state.currentIcao ? '' : state.destIcao;
+          state.destIcao = prev;
+          destSelectEl.setAttribute('aria-label', 'Destination airport');
+          const opts = [
+            ['', 'Add destination...'],
+            ['VIDP', 'To: Delhi (DEL)'],
+            ['VICG', 'To: Chandigarh (IXC)'],
+            ['VIAR', 'To: Amritsar (ATQ)'],
+            ['VILK', 'To: Lucknow (LKO)'],
+            ['VIJP', 'To: Jaipur (JAI)'],
+            ['VISR', 'To: Srinagar (SXR)']
+          ];
+          opts.forEach(([val, label]) => {
+            const o = document.createElement('option');
+            o.value = val;
+            o.textContent = label;
+            if (val && val === state.currentIcao) o.disabled = true;
+            destSelectEl.appendChild(o);
+          });
+          destSelectEl.value = prev;
+        }
       }
       window.__refreshDestLabels = refreshDestLabels;
 
       function applyTravelModeUi() {
         const tr = state.travelMode === 'trains';
-        // Relabel VISR pill accurately for Trains (Jammu Tawi) vs Flights (Srinagar)
-        const visrPill = document.querySelector('.city-pill[data-icao="VISR"]');
-        if (visrPill) visrPill.textContent = tr ? 'Jammu' : 'Srinagar';
-        // Auto-enable a real two-leg transfer when entering Trains mode with no leg 2 selected
-        if (tr && !state.destIcao) {
-          state.destIcao = state.currentIcao === 'VIDP' ? 'VILK' : 'VIDP';
+        if (tr && (!state.destRailCode || state.destRailCode === state.currentRailCode)) {
+          state.destRailCode = state.currentRailCode === 'NDLS' ? 'CNB' : 'NDLS';
         }
         if (modeFlightsBtn) {
           modeFlightsBtn.classList.toggle('active', !tr);
@@ -3449,8 +3626,10 @@
         if (watchFlightInput) {
           watchFlightInput.placeholder = tr ? 'Leg 1 -> Leg 2 Train # (e.g. 12004 -> 12420)' : 'Flight # (e.g. 6E-204)';
         }
+        renderCityPills();
         refreshDestLabels();
         renderHero();
+        loadWatches();
       }
       window.__applyTravelModeUi = applyTravelModeUi;
 
@@ -3536,10 +3715,11 @@
           } else if (drawer && drawer.classList.contains('open')) {
             let speechText = d.briefing_text || '';
             if (state.travelMode === 'trains') {
-              const dest = getActiveDest();
-              const visM = dest ? Math.min(Number(d.effective_rvr_m || 0), Number(dest.effective_rvr_m || 0)) : Number(d.effective_rvr_m || 0);
-              const rv = computeRailVerdictLocal(d, dest, visM);
-              const oR = RAIL_STATIONS[d.icao] || RAIL_STATIONS.VIDP;
+              const oSnap = getActiveRailOrigin();
+              const dSnap = getActiveRailDest();
+              const visM = dSnap ? Math.min(Number(oSnap.effective_rvr_m || 0), Number(dSnap.effective_rvr_m || 0)) : Number(oSnap.effective_rvr_m || 0);
+              const rv = computeRailVerdictLocal(oSnap, dSnap, visM);
+              const oR = RAIL_HUB_META[oSnap.station_code] || RAIL_HUB_META.NDLS;
               const sc = visM >= 800 ? 110 : (visM >= 200 ? 75 : 50);
               speechText = 'FogGate rail alert for ' + oR.name + '. ' + rv.headline + ' ' + oR.name + ' route par drishyata ' + formatVisHuman(visM) + ' hai, max raftaar ' + sc + ' kilometer prati ghanta. Kripya platform time check karke hi niklein.';
             }
@@ -3611,7 +3791,12 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ icao: state.currentIcao })
           });
-          await loadAirportDetail(state.currentIcao);
+          await loadRailHubs(true);
+          if (state.travelMode === 'trains') {
+            await loadRailHubDetail(state.currentRailCode);
+          } else {
+            await loadAirportDetail(state.currentIcao);
+          }
         });
       }
 
@@ -3633,6 +3818,19 @@
               setElText('watchFeedback', 'Replay dispatched ' + dispatched + ' armed alert(s)' + pushNote);
             }
           }
+          await loadRailHubs(true);
+          if (state.travelMode === 'trains') {
+            if (state.currentRailCode !== 'NDLS') {
+              state.destRailCode = 'NDLS';
+              if (typeof window.__refreshDestLabels === 'function') window.__refreshDestLabels();
+              updateCityPillStatuses();
+              renderHero();
+              await loadWatches();
+            } else {
+              await loadRailHubDetail('NDLS');
+            }
+            return;
+          }
           if (state.currentIcao !== 'VIDP') {
             state.destIcao = 'VIDP';
             const sel = document.getElementById('dest-select');
@@ -3650,7 +3848,7 @@
       if (returnLiveBtn) {
         returnLiveBtn.addEventListener('click', async () => {
           const dest = getActiveDest();
-          const targetIcao = (dest && dest.is_replay === true) ? 'VIDP' : state.currentIcao;
+          const targetIcao = (state.travelMode === 'trains' || (dest && dest.is_replay === true)) ? 'VIDP' : state.currentIcao;
           const ingRes = await fetch('/api/ingest', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -3662,7 +3860,12 @@
               if (ap && ap.icao) state.airportsByIcao[ap.icao] = ap;
             });
           }
-          await loadAirportDetail(state.currentIcao);
+          await loadRailHubs(true);
+          if (state.travelMode === 'trains') {
+            await loadRailHubDetail(state.currentRailCode);
+          } else {
+            await loadAirportDetail(state.currentIcao);
+          }
         });
       }
 
@@ -3676,19 +3879,23 @@
           const contact = contactEl ? contactEl.value.trim() : '';
           if (!flightNo || !contact) return;
 
+          const tr = state.travelMode === 'trains';
           const tier = state.planeMode === 'regional' ? 'CAT1_REGIONAL' : 'CAT3B_JET';
-          const destIcao = (state.destIcao && state.destIcao !== state.currentIcao) ? state.destIcao : '';
+          const origCode = tr ? state.currentRailCode : state.currentIcao;
+          const destCode = tr
+            ? ((state.destRailCode && state.destRailCode !== state.currentRailCode) ? state.destRailCode : '')
+            : ((state.destIcao && state.destIcao !== state.currentIcao) ? state.destIcao : '');
           const resp = await fetch('/api/watches', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              icao: state.currentIcao,
-              dest_icao: destIcao,
+              icao: origCode,
+              dest_icao: destCode,
               travel_mode: state.travelMode,
               flight_number: flightNo,
               passenger_contact: contact,
               aircraft_tier: tier,
-              idempotency_key: state.travelMode + ':' + state.currentIcao + ':' + destIcao + ':' + flightNo + ':' + contact
+              idempotency_key: state.travelMode + ':' + origCode + ':' + destCode + ':' + flightNo + ':' + contact
             })
           });
           if (resp.status === 409) {
@@ -3701,7 +3908,7 @@
             return;
           }
           if (flightEl) flightEl.value = '';
-          const routeLabel = destIcao ? (state.currentIcao + ' -> ' + destIcao) : state.currentIcao;
+          const routeLabel = destCode ? (origCode + ' -> ' + destCode) : origCode;
           setElText('watchFeedback', 'Alert armed for ' + flightNo + ' (' + routeLabel + ')');
           await loadWatches();
         });
@@ -3752,9 +3959,25 @@
         if (lBtn) lBtn.classList.remove('active');
         if (pBtn) pBtn.classList.add('active');
       }
-      if (qDest && qDest !== qOrig && CITY_LABELS[qDest]) state.destIcao = qDest;
+      if (qMode === 'trains' || qMode === 'train') {
+        state.travelMode = 'trains';
+        const rOrig = RAIL_HUB_META[qOrig] ? qOrig : (ICAO_TO_RAIL_CODE[qOrig] || 'NDLS');
+        state.currentRailCode = rOrig;
+        if (qDest) {
+          const rDest = RAIL_HUB_META[qDest] ? qDest : (ICAO_TO_RAIL_CODE[qDest] || '');
+          if (rDest && rDest !== rOrig) state.destRailCode = rDest;
+        }
+      } else if (qDest && qDest !== qOrig && CITY_LABELS[qDest]) {
+        state.destIcao = qDest;
+      }
       await loadHealthAndSummary();
-      await loadAirportDetail(CITY_LABELS[qOrig] ? qOrig : 'VIDP');
+      if (state.travelMode === 'trains') {
+        const meta = RAIL_HUB_META[state.currentRailCode] || RAIL_HUB_META.NDLS;
+        const apSeed = (meta.metarIcao && CITY_LABELS[meta.metarIcao]) ? meta.metarIcao : 'VIDP';
+        await loadAirportDetail(apSeed);
+      } else {
+        await loadAirportDetail(CITY_LABELS[qOrig] ? qOrig : 'VIDP');
+      }
       if (typeof window.__applyTravelModeUi === 'function') window.__applyTravelModeUi();
     }
 

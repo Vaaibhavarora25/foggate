@@ -5,16 +5,21 @@ from __future__ import annotations
 import base64
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
 from foggate.aws_services import AwsServiceSuite, deliver_live_push
 from foggate.feeds import (
     assemble_airport_snapshots,
+    assemble_rail_hub_snapshots,
     build_historical_replay_snapshot,
+    build_rail_replay_snapshot,
 )
 from foggate.icao_parser import (
     AIRPORTS,
+    ICAO_TO_RAIL_CODE,
+    RAIL_HUBS,
     RAIL_STATIONS,
     build_bilingual_plain_text,
     build_bilingual_ssml,
@@ -31,6 +36,40 @@ from foggate.store import (
 
 STATIC_HTML_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 _LOCAL_STORE: LocalFogStore | None = None
+_RAIL_HUBS_CACHE: dict[str, Any] = {"ts": 0.0, "hubs": {}}
+_RAIL_HUBS_TTL_S = 300.0
+
+
+def _clear_rail_cache() -> None:
+    _RAIL_HUBS_CACHE["ts"] = 0.0
+    _RAIL_HUBS_CACHE["hubs"] = {}
+
+
+def _get_rail_hubs_map(
+    store: Any,
+    force_refresh: bool = False,
+    rail_snapshots_fn: Any = None,
+) -> dict[str, dict[str, Any]]:
+    """Return cached 10-hub rail weather map, overlaying live VIDP replay state onto NDLS."""
+    now = time.time()
+    cached_hubs: dict[str, dict[str, Any]] = _RAIL_HUBS_CACHE.get("hubs") or {}
+    if force_refresh or not cached_hubs or (now - float(_RAIL_HUBS_CACHE.get("ts", 0.0))) > _RAIL_HUBS_TTL_S:
+        existing_airports = {
+            str(item["icao"]).upper(): item
+            for item in (store.list_airports() or [])
+            if item.get("icao")
+        }
+        fn = rail_snapshots_fn or assemble_rail_hub_snapshots
+        snaps = fn(list(RAIL_HUBS.keys()), existing_airports=existing_airports)
+        cached_hubs = {str(s["station_code"]).upper(): s for s in snaps}
+        _RAIL_HUBS_CACHE["ts"] = now
+        _RAIL_HUBS_CACHE["hubs"] = cached_hubs
+
+    out = {k: dict(v) for k, v in cached_hubs.items()}
+    vidp = store.get_airport("VIDP")
+    if vidp and vidp.get("is_replay"):
+        out["NDLS"] = build_rail_replay_snapshot("NDLS")
+    return out
 
 
 def get_store() -> Any:
@@ -202,15 +241,18 @@ def handle_api_request(
                 stored = _trigger_or_run_briefing(store, suite, stored)
             results.append(_attach_fresh_urls(stored, suite))
 
+        _clear_rail_cache()
         return _json_resp(200, {"ingested": len(results), "transitions": transitions, "airports": results})
 
     if method == "POST" and path == "/api/replay":
         body = _parse_body(event)
-        icao = str(body.get("icao") or "VIDP").upper()
+        raw_code = str(body.get("icao") or "VIDP").upper()
+        icao = str(RAIL_HUBS[raw_code]["metar_icao"] or "VIDP") if raw_code in RAIL_HUBS else raw_code
         if icao not in AIRPORTS:
-            return _json_resp(400, {"error": "unknown_icao", "icao": icao})
+            return _json_resp(400, {"error": "unknown_icao", "icao": raw_code})
         snap = build_historical_replay_snapshot(icao)
         stored, _, _ = store.record_snapshot(snap, force_transition=True)
+        _clear_rail_cache()
         # Synthesize briefing synchronously as well so UI/caller gets an immediate playable URL even while SFN runs async
         ssml = build_bilingual_ssml(stored)
         polly_key, polly_url = suite.synthesize_aditi_ssml_to_s3(
@@ -259,15 +301,17 @@ def handle_api_request(
             workers = 50
         return _json_resp(200, run_concurrency_race(workers=workers))
 
+    if method == "GET" and path == "/api/rail/hubs":
+        qs = _query_params(event)
+        force = qs.get("refresh", "").lower() in ("1", "true", "yes")
+        hubs_map = _get_rail_hubs_map(store, force_refresh=force)
+        ordered = [hubs_map[c] for c in RAIL_HUBS.keys() if c in hubs_map]
+        return _json_resp(200, {"rail_hubs": ordered, "count": len(ordered)})
+
     if method in ("GET", "POST") and path == "/api/rail/connection":
         params = _query_params(event) if method == "GET" else {k.lower(): v for k, v in _parse_body(event).items()}
-        origin_icao = str(params.get("origin") or "VIDP").upper().strip()
-        dest_icao = str(params.get("dest") or "").upper().strip()
-        if origin_icao not in AIRPORTS or (dest_icao and dest_icao not in AIRPORTS):
-            return _json_resp(
-                400,
-                {"error": "invalid_rail_station", "origin": origin_icao, "dest": dest_icao},
-            )
+        origin_code = str(params.get("origin") or "NDLS").upper().strip()
+        dest_code = str(params.get("dest") or "").upper().strip()
         try:
             layover_min = int(params.get("layover_min", 45))
         except (TypeError, ValueError):
@@ -277,16 +321,39 @@ def handle_api_request(
         except (TypeError, ValueError):
             data_age_min = 15
 
-        codes = [origin_icao] + ([dest_icao] if dest_icao and dest_icao != origin_icao else [])
-        missing = [c for c in codes if not store.get_airport(c)]
-        if missing:
-            for snap in snapshots_fn(missing, include_opensky=False):
-                try:
-                    store.record_snapshot(snap)
-                except TransitionConflictError:
-                    pass
-        orig_snap = store.get_airport(origin_icao)
-        dest_snap = store.get_airport(dest_icao) if dest_icao and dest_icao != origin_icao else None
+        valid_origin = origin_code in AIRPORTS or origin_code in RAIL_HUBS
+        valid_dest = (not dest_code) or (dest_code in AIRPORTS) or (dest_code in RAIL_HUBS)
+        if not valid_origin or not valid_dest:
+            return _json_resp(
+                400,
+                {"error": "invalid_rail_station", "origin": origin_code, "dest": dest_code},
+            )
+
+        # Preserve legacy ICAO-only store path so mocked unit tests make zero network calls
+        if origin_code in AIRPORTS and (not dest_code or dest_code in AIRPORTS):
+            codes = [origin_code] + ([dest_code] if dest_code and dest_code != origin_code else [])
+            missing = [c for c in codes if not store.get_airport(c)]
+            if missing:
+                for snap in snapshots_fn(missing, include_opensky=False):
+                    try:
+                        store.record_snapshot(snap)
+                    except TransitionConflictError:
+                        pass
+            orig_snap = store.get_airport(origin_code)
+            dest_snap = store.get_airport(dest_code) if dest_code and dest_code != origin_code else None
+        else:
+            hubs_map = _get_rail_hubs_map(store)
+            orig_r_code = ICAO_TO_RAIL_CODE.get(origin_code, origin_code)
+            dest_r_code = ICAO_TO_RAIL_CODE.get(dest_code, dest_code) if dest_code else ""
+            orig_snap = hubs_map.get(orig_r_code)
+            if not orig_snap and origin_code in AIRPORTS:
+                orig_snap = store.get_airport(origin_code)
+            dest_snap = None
+            if dest_r_code and dest_r_code != orig_r_code:
+                dest_snap = hubs_map.get(dest_r_code)
+                if not dest_snap and dest_code in AIRPORTS:
+                    dest_snap = store.get_airport(dest_code)
+
         if not orig_snap:
             return _json_resp(404, {"error": "rail_data_unavailable"})
         res = evaluate_rail_connection(
@@ -295,7 +362,7 @@ def handle_api_request(
             scheduled_layover_min=layover_min,
             data_age_min=data_age_min,
         )
-        res["reference_stations_count"] = len(RAIL_STATIONS)
+        res["reference_stations_count"] = len(RAIL_HUBS)
         return _json_resp(200, res)
 
     if method == "GET" and path == "/api/route":
@@ -333,10 +400,10 @@ def handle_api_request(
     if method == "POST" and path == "/api/watches":
         body = _parse_body(event)
         icao = str(body.get("icao") or "VIDP").upper().strip()
-        if icao not in AIRPORTS:
+        if icao not in AIRPORTS and icao not in RAIL_HUBS:
             return _json_resp(400, {"error": "unknown_icao", "icao": icao})
         dest_icao = str(body.get("dest_icao") or "").upper().strip()
-        if dest_icao and dest_icao not in AIRPORTS:
+        if dest_icao and dest_icao not in AIRPORTS and dest_icao not in RAIL_HUBS:
             return _json_resp(400, {"error": "unknown_dest_icao", "dest_icao": dest_icao})
         flight_number = str(
             body.get("flight_number") or body.get("flight_no") or "6E-204"
@@ -488,7 +555,19 @@ def handle_sfn_dispatch(
     store = store or get_store()
     suite = aws_suite or get_aws_suite()
     icao = str(event.get("icao", "VIDP")).upper()
-    watches = store.list_watches(icao=icao)
+    seen_ids: set[str] = set()
+    watches: list[dict[str, Any]] = []
+    lookup_codes = [icao]
+    if icao == "VIDP":
+        lookup_codes.append("NDLS")
+    elif icao in ICAO_TO_RAIL_CODE:
+        lookup_codes.append(ICAO_TO_RAIL_CODE[icao])
+    for code in dict.fromkeys(lookup_codes):
+        for w in store.list_watches(icao=code):
+            wid = str(w.get("watch_id", ""))
+            if wid and wid not in seen_ids:
+                seen_ids.add(wid)
+                watches.append(w)
     dispatched = 0
     live_pushes_sent = 0
     push_results: list[dict[str, Any]] = []

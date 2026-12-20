@@ -15,6 +15,8 @@ logger = logging.getLogger(__name__)
 
 from foggate.icao_parser import (
     AIRPORTS,
+    RAIL_HUBS,
+    classify_rvr_category,
     evaluate_passenger_verdict,
     parse_metar,
     parse_taf,
@@ -298,3 +300,184 @@ def build_historical_replay_snapshot(icao: str = "VIDP") -> dict[str, Any]:
         "polly_url": "",
         "sfn_execution_arn": "",
     }
+
+
+def assemble_rail_hub_snapshots(
+    station_codes: list[str] | None = None,
+    existing_airports: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Fetch live visibility & 25h burn-off forecasts for major North India railway junctions."""
+    targets = [c.upper() for c in (station_codes or list(RAIL_HUBS.keys())) if c.upper() in RAIL_HUBS]
+    existing = existing_airports or {}
+
+    # Batch-fetch only METAR ICAOs not already fresh in existing_airports
+    needed_metars = sorted(
+        {
+            str(RAIL_HUBS[code]["metar_icao"])
+            for code in targets
+            if RAIL_HUBS[code]["metar_icao"]
+            and (
+                RAIL_HUBS[code]["metar_icao"] not in existing
+                or existing[RAIL_HUBS[code]["metar_icao"]].get("metar_status") != "live"
+            )
+            and not existing.get(RAIL_HUBS[code]["metar_icao"], {}).get("is_replay")
+        }
+    )
+
+    # Fetch Open-Meteo directly for rail junctions lacking a fresh METAR-paired airport forecast
+    # (always fetches station-exact coords for CNB, PRYJ, PNBE, AGC, JAT, UMB)
+    always_station_meteo = {"CNB", "PRYJ", "PNBE", "AGC", "JAT", "UMB"}
+    needed_meteo = [
+        code
+        for code in targets
+        if code in always_station_meteo
+        or not RAIL_HUBS[code]["metar_icao"]
+        or not existing.get(RAIL_HUBS[code]["metar_icao"], {}).get("hourly_burnoff")
+    ]
+
+    metar_map: dict[str, dict[str, Any]] = {}
+    hourly_map: dict[str, list[dict[str, Any]]] = {}
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        metar_fut = pool.submit(fetch_metar_map, needed_metars, 3.0) if needed_metars else None
+        meteo_futs = {
+            code: pool.submit(fetch_open_meteo_hourly, RAIL_HUBS[code]["lat"], RAIL_HUBS[code]["lon"], 3.5)
+            for code in needed_meteo
+        }
+        if metar_fut is not None:
+            metar_map = metar_fut.result()
+        for code, fut in meteo_futs.items():
+            hourly_map[code] = fut.result()
+
+    now_epoch = int(time.time())
+    now_iso = datetime.now(timezone.utc).isoformat()
+    snapshots: list[dict[str, Any]] = []
+
+    for code in targets:
+        meta = RAIL_HUBS[code]
+        m_icao = str(meta["metar_icao"] or "")
+        ap_snap = existing.get(m_icao) if m_icao else None
+
+        hourly = hourly_map.get(code) or (list(ap_snap.get("hourly_burnoff") or []) if ap_snap else [])
+        is_replay = bool(ap_snap and ap_snap.get("is_replay"))
+
+        raw_m_obj = metar_map.get(m_icao, {}) if m_icao else {}
+        live_batch_metar = str(raw_m_obj.get("rawOb") or "")
+
+        if is_replay and ap_snap:
+            effective_rvr_m = int(ap_snap.get("effective_rvr_m", 50))
+            temp_c = ap_snap.get("temp_c", 4.0)
+            dew_c = ap_snap.get("dew_c", 4.0)
+            dpd_c = ap_snap.get("dew_point_spread_c", 0.0)
+            wind_kt = int(ap_snap.get("wind_kt", 0))
+            cat_category = str(ap_snap.get("cat_category", classify_rvr_category(effective_rvr_m)))
+            raw_metar = str(ap_snap.get("raw_metar", ""))
+            raw_taf = str(ap_snap.get("raw_taf", ""))
+            taf_windows = list(ap_snap.get("taf_windows") or [])
+            data_source = f"Historical Replay ({m_icao})"
+            metar_status = "historical-replay"
+        elif live_batch_metar:
+            parsed_m = parse_metar(live_batch_metar)
+            effective_rvr_m = int(parsed_m["effective_rvr_m"])
+            temp_c = parsed_m["temp_c"]
+            dew_c = parsed_m["dew_c"]
+            dpd_c = parsed_m["dew_point_spread_c"]
+            wind_kt = int(parsed_m["wind_kt"])
+            cat_category = str(parsed_m["cat_category"])
+            raw_metar = parsed_m["raw_metar"]
+            raw_taf = str(ap_snap.get("raw_taf", "")) if ap_snap else ""
+            taf_windows = list(ap_snap.get("taf_windows") or []) if ap_snap else []
+            data_source = f"METAR ({m_icao}) + Open-Meteo"
+            metar_status = "live"
+        elif ap_snap and ap_snap.get("metar_status") == "live":
+            effective_rvr_m = int(ap_snap.get("effective_rvr_m", 3000))
+            temp_c = ap_snap.get("temp_c", 14.0)
+            dew_c = ap_snap.get("dew_c", 10.0)
+            dpd_c = ap_snap.get("dew_point_spread_c", 4.0)
+            wind_kt = int(ap_snap.get("wind_kt", 0))
+            cat_category = str(ap_snap.get("cat_category", classify_rvr_category(effective_rvr_m)))
+            raw_metar = str(ap_snap.get("raw_metar", ""))
+            raw_taf = str(ap_snap.get("raw_taf", ""))
+            taf_windows = list(ap_snap.get("taf_windows") or [])
+            data_source = f"METAR ({m_icao}) + Open-Meteo"
+            metar_status = "live"
+        elif hourly:
+            h0 = hourly[0]
+            effective_rvr_m = max(50, int(round(float(h0.get("visibility_m", 3000)))))
+            temp_c = float(h0.get("temp_c", 14.0))
+            dew_c = float(h0.get("dew_c", 10.0))
+            dpd_c = float(h0.get("dew_spread_c", max(0.0, round(temp_c - dew_c, 1))))
+            wind_kt = 4
+            cat_category = classify_rvr_category(effective_rvr_m)
+            raw_metar = f"{code} OPEN-METEO LIVE VIS {effective_rvr_m}M {int(round(temp_c))}/{int(round(dew_c))}"
+            raw_taf = ""
+            taf_windows = []
+            data_source = "Open-Meteo live (station coords)"
+            metar_status = "open-meteo-live"
+        else:
+            effective_rvr_m = 3000
+            temp_c = 14.0
+            dew_c = 10.0
+            dpd_c = 4.0
+            wind_kt = 3
+            cat_category = classify_rvr_category(effective_rvr_m)
+            raw_metar = f"{code} FALLBACK VIS 3000M 14/10"
+            raw_taf = ""
+            taf_windows = []
+            data_source = "fallback"
+            metar_status = "unavailable"
+
+        snapshots.append(
+            {
+                "station_code": code,
+                "station_name": meta["station_name"],
+                "short_label": meta["short_label"],
+                "city": meta["city"],
+                "icao": m_icao or code,
+                "metar_icao": m_icao,
+                "lat": meta["lat"],
+                "lon": meta["lon"],
+                "platforms": meta["platforms"],
+                "platform_transfer_min": meta["platform_transfer_min"],
+                "backup_services": list(meta["backup_services"]),
+                "next_services": meta["next_services"],
+                "effective_rvr_m": effective_rvr_m,
+                "temp_c": temp_c,
+                "dew_c": dew_c,
+                "dew_point_spread_c": dpd_c,
+                "wind_kt": wind_kt,
+                "cat_category": cat_category,
+                "raw_metar": raw_metar,
+                "raw_taf": raw_taf,
+                "taf_windows": taf_windows,
+                "hourly_burnoff": hourly[:25],
+                "is_replay": is_replay,
+                "data_source": data_source,
+                "metar_status": metar_status,
+                "captured_at": now_epoch,
+                "captured_iso": now_iso,
+            }
+        )
+    return snapshots
+
+
+def build_rail_replay_snapshot(station_code: str = "NDLS") -> dict[str, Any]:
+    """Build historical Jan 14, 2024 blackout replay snapshot enriched with rail metadata."""
+    code = station_code.upper() if station_code.upper() in RAIL_HUBS else "NDLS"
+    meta = RAIL_HUBS[code]
+    base = build_historical_replay_snapshot("VIDP")
+    base.update(
+        {
+            "station_code": code,
+            "station_name": meta["station_name"],
+            "short_label": meta["short_label"],
+            "city": meta["city"],
+            "metar_icao": meta["metar_icao"],
+            "platforms": meta["platforms"],
+            "platform_transfer_min": meta["platform_transfer_min"],
+            "backup_services": list(meta["backup_services"]),
+            "next_services": meta["next_services"],
+            "data_source": "Historical Replay (Jan 14, 2024 Delhi Blackout)",
+        }
+    )
+    return base

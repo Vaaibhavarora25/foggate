@@ -426,44 +426,260 @@ RAIL_STATIONS: dict[str, dict[str, Any]] = {
         "station_name": "New Delhi",
         "platforms": 16,
         "platform_transfer_min": 18,
-        "next_services": "Later Shatabdi / Rajdhani / Vande Bharat corridor window (+2-4 hrs)",
+        "backup_services": [
+            "12004 Swarna Shatabdi (+2h, ref)",
+            "22436 Vande Bharat Exp (+3h, ref)",
+        ],
+        "next_services": "12004 Swarna Shatabdi or 22436 Vande Bharat (+2-3h, ref schedule)",
     },
     "VICG": {
         "station_code": "CDG",
         "station_name": "Chandigarh Jn",
         "platforms": 6,
         "platform_transfer_min": 8,
-        "next_services": "Next Kalka-Delhi Shatabdi / Jan Shatabdi window (+2-3 hrs)",
+        "backup_services": [
+            "12012 Kalka Shatabdi (+2h, ref)",
+            "12058 Jan Shatabdi (+3h, ref)",
+        ],
+        "next_services": "12012 Kalka Shatabdi or 12058 Jan Shatabdi (+2-3h, ref schedule)",
     },
     "VIAR": {
         "station_code": "ASR",
         "station_name": "Amritsar Jn",
         "platforms": 7,
         "platform_transfer_min": 10,
-        "next_services": "Next Swarna Shatabdi / Shan-e-Punjab window (+2-4 hrs)",
+        "backup_services": [
+            "12030 Swarna Shatabdi (+2h, ref)",
+            "12498 Shan-e-Punjab (+3h, ref)",
+        ],
+        "next_services": "12030 Swarna Shatabdi or 12498 Shan-e-Punjab (+2-3h, ref schedule)",
     },
     "VILK": {
         "station_code": "LKO",
         "station_name": "Lucknow NR",
         "platforms": 9,
         "platform_transfer_min": 12,
-        "next_services": "Next Tejas / Gomti / Mail Express window (+2-4 hrs)",
+        "backup_services": [
+            "82502 Tejas Express (+2h, ref)",
+            "12420 Gomti Express (+3h, ref)",
+        ],
+        "next_services": "82502 Tejas Express or 12420 Gomti Express (+2-3h, ref schedule)",
     },
     "VIJP": {
         "station_code": "JP",
         "station_name": "Jaipur Jn",
         "platforms": 7,
         "platform_transfer_min": 10,
-        "next_services": "Next Ajmer Shatabdi / Double Decker window (+2-3 hrs)",
+        "backup_services": [
+            "12016 Ajmer Shatabdi (+2h, ref)",
+            "12986 Double Decker (+3h, ref)",
+        ],
+        "next_services": "12016 Ajmer Shatabdi or 12986 Double Decker (+2-3h, ref schedule)",
     },
     "VISR": {
         "station_code": "JAT",
         "station_name": "Jammu Tawi",
         "platforms": 3,
-        "platform_transfer_min": 12,
-        "next_services": "Next Vande Bharat / Jammu Mail window (+3-5 hrs)",
+        "platform_transfer_min": 10,
+        "backup_services": [
+            "22440 Katra Vande Bharat (+3h, ref)",
+            "12426 Jammu Rajdhani (+4h, ref)",
+        ],
+        "next_services": "22440 Katra Vande Bharat or 12426 Jammu Rajdhani (+3-4h, ref schedule)",
     },
 }
+
+RAIL_HUBS: dict[str, dict[str, Any]] = {
+    "NDLS": {
+        "station_code": "NDLS",
+        "station_name": "New Delhi",
+        "city": "New Delhi",
+        "short_label": "New Delhi",
+        "lat": 28.6429,
+        "lon": 77.2191,
+        "metar_icao": "VIDP",
+        "platforms": 16,
+        "platform_transfer_min": 18,
+        "backup_services": [
+            "12004 Swarna Shatabdi (+2h, ref)",
+            "22436 Vande Bharat Exp (+3h, ref)",
+        ],
+        "next_services": "12004 Swarna Shatabdi or 22436 Vande Bharat (+2-3h, ref schedule)",
+    },
+    "CNB": {
+        "station_code": "CNB",
+        "station_name": "Kanpur Central",
+        "city": "Kanpur",
+        "short_label": "Kanpur",
+        "lat": 26.4539,
+        "lon": 80.3510,
+        "metar_icao": "",
+        "platforms": 10,
+        "platform_transfer_min": 14,
+        "backup_services": [
+            "12302 Howrah Rajdhani (+2h, ref)",
+            "12418 Prayagraj Exp (+3h, ref)",
+        ],
+        "next_services": "12302 Howrah Rajdhani or 12418 Prayagraj Exp (+2-3h, ref schedule)",
+    },
+    "PRYJ": {
+        "station_code": "PRYJ",
+        "station_name": "Prayagraj Jn",
+        "city": "Prayagraj",
+        "short_label": "Prayagraj",
+        "lat": 25.4448,
+        "lon": 81.8295,
+        "metar_icao": "",
+        "platforms": 10,
+        "platform_transfer_min": 14,
+        "backup_services": [
+            "22436 Varanasi Vande Bharat (+2h, ref)",
+            "12310 Rajdhani Exp (+3h, ref)",
+        ],
+        "next_services": "22436 Vande Bharat or 12310 Rajdhani Exp (+2-3h, ref schedule)",
+    },
+    "UMB": {
+        "station_code": "UMB",
+        "station_name": "Ambala Cantt",
+        "city": "Ambala",
+        "short_label": "Ambala",
+        "lat": 30.3372,
+        "lon": 76.8286,
+        "metar_icao": "VICG",
+        "platforms": 7,
+        "platform_transfer_min": 11,
+        "backup_services": [
+            "12012 Kalka Shatabdi (+2h, ref)",
+            "12058 Jan Shatabdi (+3h, ref)",
+        ],
+        "next_services": "12012 Kalka Shatabdi or 12058 Jan Shatabdi (+2-3h, ref schedule)",
+    },
+    "LKO": {
+        "station_code": "LKO",
+        "station_name": "Lucknow NR",
+        "city": "Lucknow",
+        "short_label": "Lucknow",
+        "lat": 26.8318,
+        "lon": 80.9191,
+        "metar_icao": "VILK",
+        "platforms": 9,
+        "platform_transfer_min": 12,
+        "backup_services": [
+            "82502 Tejas Express (+2h, ref)",
+            "12420 Gomti Express (+3h, ref)",
+        ],
+        "next_services": "82502 Tejas Express or 12420 Gomti Express (+2-3h, ref schedule)",
+    },
+    "PNBE": {
+        "station_code": "PNBE",
+        "station_name": "Patna Jn",
+        "city": "Patna",
+        "short_label": "Patna",
+        "lat": 25.6030,
+        "lon": 85.1376,
+        "metar_icao": "VEPT",
+        "platforms": 10,
+        "platform_transfer_min": 14,
+        "backup_services": [
+            "12394 Sampoorna Kranti (+2h, ref)",
+            "12310 Tejas Rajdhani (+3h, ref)",
+        ],
+        "next_services": "12394 Sampoorna Kranti or 12310 Tejas Rajdhani (+2-3h, ref schedule)",
+    },
+    "AGC": {
+        "station_code": "AGC",
+        "station_name": "Agra Cantt",
+        "city": "Agra",
+        "short_label": "Agra",
+        "lat": 27.1578,
+        "lon": 77.9904,
+        "metar_icao": "VIAG",
+        "platforms": 6,
+        "platform_transfer_min": 10,
+        "backup_services": [
+            "12050 Gatimaan Express (+2h, ref)",
+            "20172 Vande Bharat (+3h, ref)",
+        ],
+        "next_services": "12050 Gatimaan Express or 20172 Vande Bharat (+2-3h, ref schedule)",
+    },
+    "ASR": {
+        "station_code": "ASR",
+        "station_name": "Amritsar Jn",
+        "city": "Amritsar",
+        "short_label": "Amritsar",
+        "lat": 31.6331,
+        "lon": 74.8672,
+        "metar_icao": "VIAR",
+        "platforms": 7,
+        "platform_transfer_min": 10,
+        "backup_services": [
+            "12030 Swarna Shatabdi (+2h, ref)",
+            "12498 Shan-e-Punjab (+3h, ref)",
+        ],
+        "next_services": "12030 Swarna Shatabdi or 12498 Shan-e-Punjab (+2-3h, ref schedule)",
+    },
+    "JP": {
+        "station_code": "JP",
+        "station_name": "Jaipur Jn",
+        "city": "Jaipur",
+        "short_label": "Jaipur",
+        "lat": 26.9196,
+        "lon": 75.7878,
+        "metar_icao": "VIJP",
+        "platforms": 7,
+        "platform_transfer_min": 10,
+        "backup_services": [
+            "12016 Ajmer Shatabdi (+2h, ref)",
+            "12986 Double Decker (+3h, ref)",
+        ],
+        "next_services": "12016 Ajmer Shatabdi or 12986 Double Decker (+2-3h, ref schedule)",
+    },
+    "JAT": {
+        "station_code": "JAT",
+        "station_name": "Jammu Tawi",
+        "city": "Jammu",
+        "short_label": "Jammu",
+        "lat": 32.7066,
+        "lon": 74.8805,
+        "metar_icao": "VIJU",
+        "platforms": 3,
+        "platform_transfer_min": 10,
+        "backup_services": [
+            "22440 Katra Vande Bharat (+3h, ref)",
+            "12426 Jammu Rajdhani (+4h, ref)",
+        ],
+        "next_services": "22440 Katra Vande Bharat or 12426 Jammu Rajdhani (+3-4h, ref schedule)",
+    },
+}
+
+ICAO_TO_RAIL_CODE: dict[str, str] = {
+    "VIDP": "NDLS",
+    "VICG": "UMB",
+    "VIAR": "ASR",
+    "VILK": "LKO",
+    "VIJP": "JP",
+    "VISR": "JAT",
+    "VIJU": "JAT",
+    "VIAG": "AGC",
+    "VEPT": "PNBE",
+}
+
+
+def _resolve_rail_meta(snap: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not snap:
+        return None
+    station_code = str(snap.get("station_code") or "").upper().strip()
+    if station_code and station_code in RAIL_HUBS:
+        return RAIL_HUBS[station_code]
+    icao = str(snap.get("icao") or "").upper().strip()
+    if icao in RAIL_STATIONS:
+        return RAIL_STATIONS[icao]
+    if icao in RAIL_HUBS:
+        return RAIL_HUBS[icao]
+    mapped = ICAO_TO_RAIL_CODE.get(icao)
+    if mapped and mapped in RAIL_HUBS:
+        return RAIL_HUBS[mapped]
+    return None
 
 
 def evaluate_rail_connection(
@@ -473,10 +689,10 @@ def evaluate_rail_connection(
     data_age_min: int = 15,
 ) -> dict[str, Any]:
     """Evaluate two-leg rail connection risk under winter fog speed caps and patchy updates."""
-    orig_icao = str(origin_snap.get("icao", "VIDP"))
-    orig_rail = RAIL_STATIONS.get(orig_icao, RAIL_STATIONS["VIDP"])
-    dest_icao = str(dest_snap.get("icao", "")) if dest_snap else ""
-    dest_rail = RAIL_STATIONS.get(dest_icao) if dest_icao else None
+    orig_rail = _resolve_rail_meta(origin_snap) or RAIL_HUBS["NDLS"]
+    orig_icao = str(origin_snap.get("icao") or orig_rail.get("metar_icao") or orig_rail["station_code"])
+    dest_rail = _resolve_rail_meta(dest_snap) if dest_snap else None
+    dest_icao = str(dest_snap.get("icao") or "") if dest_snap else ""
 
     orig_vis = int(origin_snap.get("effective_rvr_m", 3000))
     dest_vis = int(dest_snap.get("effective_rvr_m", orig_vis)) if dest_snap else orig_vis
@@ -497,18 +713,21 @@ def evaluate_rail_connection(
 
     layover = max(15, min(240, int(scheduled_layover_min)))
     age = max(0, min(180, int(data_age_min)))
+    is_two_leg = bool(dest_rail and dest_rail["station_code"] != orig_rail["station_code"])
     # Physical platform transfer happens at the junction station (dest_snap when two-leg is selected)
-    transfer_rail = dest_rail if (dest_rail and dest_icao != orig_icao) else orig_rail
+    transfer_rail = dest_rail if is_two_leg else orig_rail
     transfer_code = str(transfer_rail["station_code"])
     transfer_name = str(transfer_rail["station_name"])
     platform_transfer_min = int(transfer_rail["platform_transfer_min"])
+    platforms = int(transfer_rail["platforms"])
+    backup_services = list(transfer_rail.get("backup_services") or [])
     # Buffer expands when station weather/position updates are stale/patchy
     patchy_update_buffer_min = min(25, max(5, int(age // 3)))
     effective_margin_min = layover - estimated_delay_min - platform_transfer_min - patchy_update_buffer_min
 
     route_code = (
         f"{orig_rail['station_code']} -> {dest_rail['station_code']}"
-        if dest_rail and dest_icao != orig_icao
+        if is_two_leg
         else orig_rail["station_code"]
     )
     alert_decision_reason = (
@@ -517,16 +736,17 @@ def evaluate_rail_connection(
         f"{patchy_update_buffer_min}m update buffer = {effective_margin_min:+d}m margin"
     )
 
+    backup_str = " · ".join(backup_services[:2]) if backup_services else str(transfer_rail["next_services"])
     if effective_margin_min < 0:
         connection_status = "LIKELY_MISSED"
         should_alert = True
         headline = f"Connection at risk - Leg 1 delayed ~{estimated_delay_min} min."
-        advice = f"{speed_reason}. Plan for: {transfer_rail['next_services']}."
+        advice = f"{speed_reason}. Next at {transfer_code} ({platforms} PF · {platform_transfer_min}m walk): {backup_str}."
     elif effective_margin_min < 15:
         connection_status = "AT_RISK"
         should_alert = True
         headline = f"Tight transfer - only {effective_margin_min} min margin left."
-        advice = f"{speed_reason}. Consider backup: {transfer_rail['next_services']}."
+        advice = f"{speed_reason}. Backups at {transfer_code} ({platforms} PF · {platform_transfer_min}m walk): {backup_str}."
     else:
         connection_status = "SAFE"
         should_alert = False
@@ -551,7 +771,7 @@ def evaluate_rail_connection(
         "dest_station_name": dest_rail["station_name"] if dest_rail else "",
         "transfer_station_code": transfer_code,
         "transfer_station_name": transfer_name,
-        "platforms": transfer_rail["platforms"],
+        "platforms": platforms,
         "effective_vis_m": effective_vis_m,
         "speed_cap_kmh": speed_cap_kmh,
         "estimated_delay_min": estimated_delay_min,
@@ -563,6 +783,8 @@ def evaluate_rail_connection(
         "connection_status": connection_status,
         "should_alert": should_alert,
         "next_service": transfer_rail["next_services"],
+        "backup_services": backup_services,
+        "data_source": str(origin_snap.get("data_source") or "aviationweather.gov"),
         "alert_decision_reason": alert_decision_reason,
         "briefing_text": briefing_text,
         "headline": headline,
