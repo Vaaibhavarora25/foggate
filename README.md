@@ -3,7 +3,7 @@
 Live North India winter fog checker for flights (6 airports) and two-leg train connections (10 major railway junctions), built for AWS (`ap-southeast-2`).
 
 - **Live Preview:** https://foggate.vercel.app
-- **AWS Hosting Status:** Deployed and verified end-to-end on AWS `ap-southeast-2` (`https://ljbeqto7qe.execute-api.ap-southeast-2.amazonaws.com`) on Dec 17, 2026. AWS placed a routine project verification hold on Dec 18 (documents submitted Dec 20), so the live Vercel link runs the exact same backend code while the AWS review clears.
+- **AWS Stack (`ap-southeast-2`):** Deployed and verified end-to-end via `infra/template.yaml` (EventBridge, SQS + DLQs, 6 Lambdas, DynamoDB, Step Functions, Polly Aditi, S3, API Gateway HTTP API v2). Live mirror at https://foggate.vercel.app runs the same backend while routine AWS account verification completes.
 
 | Flights (Clear Night) | Trains (`NDLS -> UMB` Live `350 m` Fog) | Jan '24 Delhi Fog Replay (`50 m`) |
 | :---: | :---: | :---: |
