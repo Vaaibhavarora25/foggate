@@ -103,6 +103,40 @@
       white-space: nowrap;
     }
 
+    .mode-pills {
+      display: inline-flex;
+      background: rgba(11, 22, 40, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 2px;
+      margin-left: 10px;
+    }
+
+    .mode-pill {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .mode-pill:hover {
+      color: var(--text-bright);
+    }
+
+    .mode-pill.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: #e0f2fe;
+    }
+
     .city-pills {
       display: flex;
       align-items: center;
@@ -1404,6 +1438,10 @@
         <div class="brand">
           <span id="healthDot" style="display:none;"></span>
           <span>FogGate</span>
+          <div class="mode-pills" role="tablist" aria-label="Travel mode">
+            <button type="button" class="mode-pill active" id="mode-flights" role="tab" aria-selected="true">Flights</button>
+            <button type="button" class="mode-pill" id="mode-trains" role="tab" aria-selected="false">Trains</button>
+          </div>
         </div>
 
         <nav class="city-pills" id="city-pills" aria-label="North India Airports">
@@ -1661,7 +1699,7 @@
       <div class="below-hero-controls">
         <div class="controls-top-bar">
           <div class="window-section-label">
-            <span class="slider-title">When is your flight?</span>
+            <span class="slider-title" id="slider-title">When is your flight?</span>
             <span id="scrubberLabel" style="display:none;">Right Now</span>
           </div>
 
@@ -1678,10 +1716,18 @@
 
             <button type="button" class="swap-btn" id="btn-swap-route" style="display:none;">Swap</button>
 
-            <div class="plane-pills" aria-label="Aircraft type">
+            <div class="plane-pills" id="plane-pills-group" aria-label="Aircraft type">
               <button type="button" class="plane-pill active" id="plane-jet"><span id="tierJet">Regular Flight</span></button>
               <button type="button" class="plane-pill" id="plane-regional"><span id="tierRegional">Small Plane</span></button>
             </div>
+
+            <select id="rail-layover-select" class="dest-select" aria-label="Train transfer layover" style="display:none;">
+              <option value="30">Layover: 30 min</option>
+              <option value="45" selected>Layover: 45 min</option>
+              <option value="60">Layover: 60 min</option>
+              <option value="90">Layover: 90 min</option>
+              <option value="120">Layover: 120 min</option>
+            </select>
           </div>
         </div>
 
@@ -1850,6 +1896,8 @@
     const state = {
       currentIcao: 'VIDP',
       destIcao: '',
+      travelMode: 'flights', // 'flights' | 'trains'
+      railLayoverMin: 45,
       planeMode: 'jet', // 'jet' | 'regional'
       scrubIndex: 0,
       airportData: null,
@@ -1858,6 +1906,55 @@
       map: null,
       mapLayerGroup: null
     };
+
+    const RAIL_STATIONS = {
+      VIDP: { code: 'NDLS', name: 'New Delhi', transferMin: 18, next: 'Later Shatabdi / Rajdhani / Vande Bharat window (+2-4 hrs)' },
+      VICG: { code: 'CDG', name: 'Chandigarh Jn', transferMin: 8, next: 'Next Kalka-Delhi Shatabdi / Jan Shatabdi window (+2-3 hrs)' },
+      VIAR: { code: 'ASR', name: 'Amritsar Jn', transferMin: 10, next: 'Next Swarna Shatabdi / Shan-e-Punjab window (+2-4 hrs)' },
+      VILK: { code: 'LKO', name: 'Lucknow NR', transferMin: 12, next: 'Next Tejas / Gomti / Mail Express window (+2-4 hrs)' },
+      VIJP: { code: 'JP', name: 'Jaipur Jn', transferMin: 10, next: 'Next Ajmer Shatabdi / Double Decker window (+2-3 hrs)' },
+      VISR: { code: 'JAT', name: 'Jammu Tawi', transferMin: 12, next: 'Next Vande Bharat / Jammu Mail window (+3-5 hrs)' }
+    };
+
+    function computeRailVerdictLocal(d, dest, visM) {
+      const origR = RAIL_STATIONS[d.icao] || RAIL_STATIONS.VIDP;
+      const destR = dest ? RAIL_STATIONS[dest.icao] : null;
+      const routeCode = destR ? (origR.code + ' -> ' + destR.code) : origR.code;
+      const speedCap = visM >= 800 ? 110 : (visM >= 200 ? 75 : 50);
+      const delayMin = visM >= 800 ? 0 : (visM >= 200 ? 40 : 110);
+      const speedReason = visM >= 800
+        ? 'Normal express speed'
+        : (visM >= 200 ? 'Fog caution speed (75 km/h)' : 'Dense fog speed cap (50 km/h) + signal holds');
+      const capturedAt = Number(d.captured_at || 0);
+      const ageMin = capturedAt > 0 ? Math.max(0, Math.min(180, Math.round((Date.now() / 1000 - capturedAt) / 60))) : 15;
+      const staleBuf = Math.min(25, Math.max(5, Math.floor(ageMin / 3)));
+      const margin = Number(state.railLayoverMin || 45) - delayMin - origR.transferMin - staleBuf;
+      if (margin < 0) {
+        return {
+          tone: 'crimson',
+          kicker: destR ? (origR.name.toUpperCase() + ' -> ' + destR.name.toUpperCase()) : (origR.name.toUpperCase() + ' (' + origR.code + ')'),
+          headline: 'Connection at risk - Leg 1 delayed ~' + delayMin + ' min.',
+          advice: routeCode + ' (' + formatVisHuman(visM) + '): ' + speedReason + ', ' + origR.transferMin + 'm ' + origR.code + ' platform walk, ' + staleBuf + 'm update buffer. Fallback: ' + origR.next + '.',
+          pill: 'RAIL FOG HOLD'
+        };
+      }
+      if (margin < 15) {
+        return {
+          tone: 'amber',
+          kicker: destR ? (origR.name.toUpperCase() + ' -> ' + destR.name.toUpperCase()) : (origR.name.toUpperCase() + ' (' + origR.code + ')'),
+          headline: 'Tight transfer - only ' + margin + ' min margin left.',
+          advice: routeCode + ' (' + formatVisHuman(visM) + '): ' + speedReason + '. Includes ' + origR.transferMin + 'm platform walk + ' + staleBuf + 'm update buffer. Backup: ' + origR.next + '.',
+          pill: 'TIGHT TRANSFER'
+        };
+      }
+      return {
+        tone: '',
+        kicker: destR ? (origR.name.toUpperCase() + ' -> ' + destR.name.toUpperCase()) : (origR.name.toUpperCase() + ' (' + origR.code + ')'),
+        headline: 'Your train connection looks safe.',
+        advice: routeCode + ' (' + formatVisHuman(visM) + ') \u00B7 ' + speedCap + ' km/h max. ' + margin + ' min left after ' + origR.transferMin + 'm ' + origR.code + ' platform walk & ' + staleBuf + 'm update buffer.',
+        pill: 'CONNECTION SAFE'
+      };
+    }
 
     let currentVisMeters = 2300;
     let targetVisMeters = 2300;
@@ -2514,6 +2611,7 @@
       // Sync pixel-art sky palette, stars/moon, and runway markers to IST hour of active window
       applySkyForTime(getIstHourForSlot(d, dest, idx), visM);
 
+      const isTrainMode = state.travelMode === 'trains';
       const labelCity = CITY_LABELS[d.icao] || ((d.city || d.icao) + ' Airport');
       const kickerText = dest
         ? ((d.city || d.icao).toUpperCase() + ' -> ' + (dest.city || dest.icao).toUpperCase())
@@ -2531,7 +2629,14 @@
       const windWord = windKmh <= 6 ? 'Calm wind' : (windKmh <= 18 ? 'Light breeze' : windKmh + ' km/h wind');
       const tempText = tempC.toFixed(0) + '\u00B0C';
 
-      if (dest) {
+      if (isTrainMode) {
+        const rv = computeRailVerdictLocal(d, dest, visM);
+        setElText('airportTitle', rv.kicker);
+        setElText('heroHeadline', rv.headline);
+        if (rv.tone && headlineWrap) headlineWrap.classList.add(rv.tone);
+        setElText('heroAdvice', rv.advice);
+        setElText('verdictPill', rv.pill);
+      } else if (dest) {
         const origHold = origVisM < reqMin || origVisM <= 120;
         const destHold = destVisM < destReqMin || destVisM <= 120;
         const origSlow = !origHold && origVisM < 800;
@@ -2838,6 +2943,52 @@
           state.destIcao = prevOrigin;
           if (destSelectEl) destSelectEl.value = prevOrigin;
           await loadAirportDetail(newOrigin);
+        });
+      }
+
+      const modeFlightsBtn = document.getElementById('mode-flights');
+      const modeTrainsBtn = document.getElementById('mode-trains');
+      const planeGroup = document.getElementById('plane-pills-group');
+      const railSelect = document.getElementById('rail-layover-select');
+      const watchFlightInput = document.getElementById('watch-flight');
+
+      function applyTravelModeUi() {
+        const tr = state.travelMode === 'trains';
+        if (modeFlightsBtn) {
+          modeFlightsBtn.classList.toggle('active', !tr);
+          modeFlightsBtn.setAttribute('aria-selected', String(!tr));
+        }
+        if (modeTrainsBtn) {
+          modeTrainsBtn.classList.toggle('active', tr);
+          modeTrainsBtn.setAttribute('aria-selected', String(tr));
+        }
+        if (planeGroup) planeGroup.style.display = tr ? 'none' : 'inline-flex';
+        if (railSelect) railSelect.style.display = tr ? 'inline-block' : 'none';
+        setElText('slider-title', tr ? 'When is your train?' : 'When is your flight?');
+        if (watchFlightInput) {
+          watchFlightInput.placeholder = tr ? 'Train # (e.g. 12004 Shatabdi)' : 'Flight # (e.g. 6E-204)';
+        }
+        renderHero();
+      }
+
+      if (modeFlightsBtn) {
+        modeFlightsBtn.addEventListener('click', () => {
+          state.travelMode = 'flights';
+          applyTravelModeUi();
+        });
+      }
+
+      if (modeTrainsBtn) {
+        modeTrainsBtn.addEventListener('click', () => {
+          state.travelMode = 'trains';
+          applyTravelModeUi();
+        });
+      }
+
+      if (railSelect) {
+        railSelect.addEventListener('change', () => {
+          state.railLayoverMin = parseInt(railSelect.value, 10) || 45;
+          renderHero();
         });
       }
 

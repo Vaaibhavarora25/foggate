@@ -293,3 +293,34 @@ def test_concurrency_race_endpoint() -> None:
     assert data["watch_winners"] == 1
     assert data["watch_duplicates_blocked"] == 49
     assert data["passed"] is True
+
+
+def test_rail_connection_endpoint() -> None:
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+
+    bad = handle_api_request(
+        _ev("POST", "/api/rail/connection", {"origin": "XXXX"}),
+        store=store,
+        aws_suite=suite,
+        snapshots_fn=_fake_snaps,
+    )
+    assert bad["statusCode"] == 400
+
+    resp = handle_api_request(
+        _ev(
+            "POST",
+            "/api/rail/connection",
+            {"origin": "VIDP", "dest": "VILK", "layover_min": 45, "data_age_min": 30},
+        ),
+        store=store,
+        aws_suite=suite,
+        snapshots_fn=_fake_snaps,
+    )
+    assert resp["statusCode"] == 200
+    body = json.loads(resp["body"])
+    assert body["mode"] == "rail"
+    assert body["station_code"] == "NDLS"
+    assert body["dest_station_code"] == "LKO"
+    assert body["connection_status"] == "LIKELY_MISSED"
+    assert body["should_alert"] is True

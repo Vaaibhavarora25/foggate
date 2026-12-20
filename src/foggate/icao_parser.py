@@ -420,6 +420,147 @@ def evaluate_route_verdict(
     }
 
 
+RAIL_STATIONS: dict[str, dict[str, Any]] = {
+    "VIDP": {
+        "station_code": "NDLS",
+        "station_name": "New Delhi",
+        "platforms": 16,
+        "platform_transfer_min": 18,
+        "next_services": "Later Shatabdi / Rajdhani / Vande Bharat corridor window (+2-4 hrs)",
+    },
+    "VICG": {
+        "station_code": "CDG",
+        "station_name": "Chandigarh Jn",
+        "platforms": 6,
+        "platform_transfer_min": 8,
+        "next_services": "Next Kalka-Delhi Shatabdi / Jan Shatabdi window (+2-3 hrs)",
+    },
+    "VIAR": {
+        "station_code": "ASR",
+        "station_name": "Amritsar Jn",
+        "platforms": 7,
+        "platform_transfer_min": 10,
+        "next_services": "Next Swarna Shatabdi / Shan-e-Punjab window (+2-4 hrs)",
+    },
+    "VILK": {
+        "station_code": "LKO",
+        "station_name": "Lucknow NR",
+        "platforms": 9,
+        "platform_transfer_min": 12,
+        "next_services": "Next Tejas / Gomti / Mail Express window (+2-4 hrs)",
+    },
+    "VIJP": {
+        "station_code": "JP",
+        "station_name": "Jaipur Jn",
+        "platforms": 7,
+        "platform_transfer_min": 10,
+        "next_services": "Next Ajmer Shatabdi / Double Decker window (+2-3 hrs)",
+    },
+    "VISR": {
+        "station_code": "JAT",
+        "station_name": "Jammu Tawi",
+        "platforms": 3,
+        "platform_transfer_min": 12,
+        "next_services": "Next Vande Bharat / Jammu Mail window (+3-5 hrs)",
+    },
+}
+
+
+def evaluate_rail_connection(
+    origin_snap: dict[str, Any],
+    dest_snap: dict[str, Any] | None = None,
+    scheduled_layover_min: int = 45,
+    data_age_min: int = 15,
+) -> dict[str, Any]:
+    """Evaluate two-leg rail connection risk under winter fog speed caps and patchy updates."""
+    orig_icao = str(origin_snap.get("icao", "VIDP"))
+    orig_rail = RAIL_STATIONS.get(orig_icao, RAIL_STATIONS["VIDP"])
+    dest_icao = str(dest_snap.get("icao", "")) if dest_snap else ""
+    dest_rail = RAIL_STATIONS.get(dest_icao) if dest_icao else None
+
+    orig_vis = int(origin_snap.get("effective_rvr_m", 3000))
+    dest_vis = int(dest_snap.get("effective_rvr_m", orig_vis)) if dest_snap else orig_vis
+    effective_vis_m = min(orig_vis, dest_vis)
+
+    if effective_vis_m >= 800:
+        speed_cap_kmh = 110
+        estimated_delay_min = 0
+        speed_reason = "Normal express speed"
+    elif effective_vis_m >= 200:
+        speed_cap_kmh = 75
+        estimated_delay_min = 40
+        speed_reason = "Fog caution speed cap (75 km/h)"
+    else:
+        speed_cap_kmh = 50
+        estimated_delay_min = 110
+        speed_reason = "Dense fog speed cap (50 km/h) + signal holds"
+
+    layover = max(15, min(240, int(scheduled_layover_min)))
+    age = max(0, min(180, int(data_age_min)))
+    platform_transfer_min = int(orig_rail["platform_transfer_min"])
+    # Buffer expands when station weather/position updates are stale/patchy
+    patchy_update_buffer_min = min(25, max(5, age // 3))
+    effective_margin_min = layover - estimated_delay_min - platform_transfer_min - patchy_update_buffer_min
+
+    route_code = (
+        f"{orig_rail['station_code']} -> {dest_rail['station_code']}"
+        if dest_rail and dest_icao != orig_icao
+        else orig_rail["station_code"]
+    )
+
+    if effective_margin_min < 0:
+        connection_status = "LIKELY_MISSED"
+        should_alert = True
+        headline = f"Connection at risk - Leg 1 delayed ~{estimated_delay_min} min."
+        advice = (
+            f"{route_code} ({_fmt_vis_short(effective_vis_m)} visibility): {speed_reason}, "
+            f"{platform_transfer_min}m {orig_rail['station_code']} platform walk, and "
+            f"{patchy_update_buffer_min}m stale-update buffer. Plan for: {orig_rail['next_services']}."
+        )
+    elif effective_margin_min < 15:
+        connection_status = "AT_RISK"
+        should_alert = True
+        headline = f"Tight transfer - only {effective_margin_min} min margin left."
+        advice = (
+            f"{route_code} ({_fmt_vis_short(effective_vis_m)} visibility): {speed_reason}. "
+            f"After {platform_transfer_min}m platform walk and {patchy_update_buffer_min}m update buffer, "
+            f"consider a backup: {orig_rail['next_services']}."
+        )
+    else:
+        connection_status = "SAFE"
+        should_alert = False
+        headline = "Your train connection looks safe."
+        advice = (
+            f"{route_code} ({_fmt_vis_short(effective_vis_m)} visibility): {speed_reason}. "
+            f"{effective_margin_min} min left after {platform_transfer_min}m {orig_rail['station_code']} "
+            f"platform walk and {patchy_update_buffer_min}m update buffer."
+        )
+
+    return {
+        "mode": "rail",
+        "origin_icao": orig_icao,
+        "dest_icao": dest_icao,
+        "station_code": orig_rail["station_code"],
+        "station_name": orig_rail["station_name"],
+        "dest_station_code": dest_rail["station_code"] if dest_rail else "",
+        "dest_station_name": dest_rail["station_name"] if dest_rail else "",
+        "platforms": orig_rail["platforms"],
+        "effective_vis_m": effective_vis_m,
+        "speed_cap_kmh": speed_cap_kmh,
+        "estimated_delay_min": estimated_delay_min,
+        "scheduled_layover_min": layover,
+        "platform_transfer_min": platform_transfer_min,
+        "data_age_min": age,
+        "patchy_update_buffer_min": patchy_update_buffer_min,
+        "effective_margin_min": effective_margin_min,
+        "connection_status": connection_status,
+        "should_alert": should_alert,
+        "next_service": orig_rail["next_services"],
+        "headline": headline,
+        "advice": advice,
+    }
+
+
 def build_bilingual_ssml(snapshot: dict[str, Any]) -> str:
     """Create crisp English+Hindi SSML for Amazon Polly Aditi."""
     iata = snapshot.get("iata", snapshot.get("icao", "DEL"))

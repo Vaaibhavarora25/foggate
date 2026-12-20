@@ -15,8 +15,10 @@ from foggate.feeds import (
 )
 from foggate.icao_parser import (
     AIRPORTS,
+    RAIL_STATIONS,
     build_bilingual_plain_text,
     build_bilingual_ssml,
+    evaluate_rail_connection,
     evaluate_route_verdict,
 )
 from foggate.store import (
@@ -256,6 +258,45 @@ def handle_api_request(
         except (TypeError, ValueError):
             workers = 50
         return _json_resp(200, run_concurrency_race(workers=workers))
+
+    if method in ("GET", "POST") and path == "/api/rail/connection":
+        params = _query_params(event) if method == "GET" else {k.lower(): v for k, v in _parse_body(event).items()}
+        origin_icao = str(params.get("origin") or "VIDP").upper().strip()
+        dest_icao = str(params.get("dest") or "").upper().strip()
+        if origin_icao not in AIRPORTS or (dest_icao and dest_icao not in AIRPORTS):
+            return _json_resp(
+                400,
+                {"error": "invalid_rail_station", "origin": origin_icao, "dest": dest_icao},
+            )
+        try:
+            layover_min = int(params.get("layover_min", 45))
+        except (TypeError, ValueError):
+            layover_min = 45
+        try:
+            data_age_min = int(params.get("data_age_min", 15))
+        except (TypeError, ValueError):
+            data_age_min = 15
+
+        codes = [origin_icao] + ([dest_icao] if dest_icao and dest_icao != origin_icao else [])
+        missing = [c for c in codes if not store.get_airport(c)]
+        if missing:
+            for snap in snapshots_fn(missing, include_opensky=False):
+                try:
+                    store.record_snapshot(snap)
+                except TransitionConflictError:
+                    pass
+        orig_snap = store.get_airport(origin_icao)
+        dest_snap = store.get_airport(dest_icao) if dest_icao and dest_icao != origin_icao else None
+        if not orig_snap:
+            return _json_resp(404, {"error": "rail_data_unavailable"})
+        res = evaluate_rail_connection(
+            orig_snap,
+            dest_snap,
+            scheduled_layover_min=layover_min,
+            data_age_min=data_age_min,
+        )
+        res["reference_stations_count"] = len(RAIL_STATIONS)
+        return _json_resp(200, res)
 
     if method == "GET" and path == "/api/route":
         qs = _query_params(event)

@@ -15,6 +15,7 @@ from foggate.icao_parser import (
     build_bilingual_plain_text,
     build_bilingual_ssml,
     evaluate_passenger_verdict,
+    evaluate_rail_connection,
     evaluate_route_verdict,
     parse_metar,
     parse_taf,
@@ -194,3 +195,27 @@ def test_evaluate_route_verdict_corridors() -> None:
     assert jet_ok["verdict"] == "HOLD_CAB_ADVISORY"
     assert reg_block["verdict"] == "HIGH_DIVERSION_RISK"
     assert reg_block["bottleneck"] == "DESTINATION"
+
+
+def test_evaluate_rail_connection_fog_mode() -> None:
+    del_clear = _make_snap("VIDP", 2200, "NORMAL")
+    lko_clear = _make_snap("VILK", 1800, "NORMAL")
+    del_fog = _make_snap("VIDP", 50, "CAT_IIIB")
+    lko_haze = _make_snap("VILK", 400, "CAT_II")
+
+    safe = evaluate_rail_connection(del_clear, lko_clear, scheduled_layover_min=45, data_age_min=15)
+    assert safe["connection_status"] == "SAFE"
+    assert safe["should_alert"] is False
+    assert safe["speed_cap_kmh"] == 110
+    assert safe["platform_transfer_min"] == 18
+
+    missed = evaluate_rail_connection(del_fog, lko_clear, scheduled_layover_min=45, data_age_min=30)
+    assert missed["connection_status"] == "LIKELY_MISSED"
+    assert missed["should_alert"] is True
+    assert missed["estimated_delay_min"] == 110
+    assert missed["patchy_update_buffer_min"] == 10
+
+    tight = evaluate_rail_connection(del_clear, lko_haze, scheduled_layover_min=75, data_age_min=15)
+    assert tight["connection_status"] == "AT_RISK"
+    assert tight["should_alert"] is True
+    assert tight["speed_cap_kmh"] == 75
