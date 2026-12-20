@@ -79,25 +79,26 @@
       padding: 0 20px;
     }
 
-    /* Clean Top Bar - No Glowing Dots or Squares */
+    /* Flat Borderless Header */
     .top-nav {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 10px 18px;
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      box-shadow: 0 10px 28px rgba(5, 11, 22, 0.35);
+      gap: 16px;
+      padding: 6px 0 13px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 0;
+      box-shadow: none;
     }
 
     .brand {
       display: flex;
       align-items: center;
+      gap: 24px;
       font-weight: 800;
-      font-size: 1.14rem;
+      font-size: 1.08rem;
       letter-spacing: -0.025em;
       color: var(--text-bright);
       white-space: nowrap;
@@ -105,16 +106,13 @@
 
     .rail-math-strip {
       display: none;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 4px 8px;
-      margin: -2px 0 11px;
+      margin: -2px 0 10px;
       padding: 0;
       font-family: var(--font-sans);
-      font-size: 0.84rem;
+      font-size: 0.85rem;
       font-weight: 500;
       color: #cbd5e1;
-      line-height: 1.5;
+      line-height: 1.48;
       text-shadow: 0 1px 10px rgba(7, 14, 28, 0.72);
     }
 
@@ -131,35 +129,7 @@
       color: #fca5a5;
     }
 
-    .policy-pill {
-      display: inline-block;
-      margin-left: 0;
-      padding: 1px 7px;
-      border-radius: 999px;
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(16, 185, 129, 0.42);
-      color: #6ee7b7;
-      white-space: nowrap;
-      text-shadow: none;
-    }
-
-    .policy-pill.warn {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: rgba(245, 158, 11, 0.48);
-      color: #fde68a;
-    }
-
-    .policy-pill.rebook {
-      background: rgba(239, 68, 68, 0.22);
-      border-color: rgba(239, 68, 68, 0.52);
-      color: #fca5a5;
-    }
-
-    /* Weightless Editorial Sky Telemetry Whisper (Upper-Right of Hero Card) */
+    /* Weightless 2-Line Sky Telemetry Whisper (No Gauge Bar!) */
     .hero-sky-telemetry {
       position: absolute;
       top: 28px;
@@ -172,9 +142,9 @@
 
     .hero-sky-vis {
       font-family: var(--font-mono);
-      font-size: 2.05rem;
+      font-size: 1.85rem;
       font-weight: 600;
-      line-height: 1;
+      line-height: 1.05;
       letter-spacing: -0.03em;
       color: var(--text-bright);
       font-variant-numeric: tabular-nums;
@@ -182,55 +152,12 @@
     }
 
     .hero-sky-sub {
-      margin-top: 6px;
-      font-family: var(--font-mono);
-      font-size: 0.69rem;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-      color: #cbd5e1;
-      text-shadow: 0 1px 10px rgba(7, 14, 28, 0.8);
-      white-space: nowrap;
-    }
-
-    .hero-sky-gauge {
-      position: relative;
-      margin: 8px 0 0 auto;
-      width: 124px;
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.26);
-      overflow: visible;
-    }
-
-    .hero-sky-gauge-fill {
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      border-radius: 999px;
-      background: #38bdf8;
-      width: 100%;
-      transition: width 0.35s ease, background-color 0.25s ease;
-    }
-
-    .hero-sky-gauge-min {
-      position: absolute;
-      top: -3px;
-      width: 2px;
-      height: 10px;
-      border-radius: 1px;
-      background: #fde68a;
-      transform: translateX(-1px);
-      transition: left 0.28s ease;
-    }
-
-    .hero-sky-gauge-label {
       margin-top: 5px;
-      font-family: var(--font-mono);
-      font-size: 0.6rem;
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
       font-weight: 500;
-      color: rgba(203, 213, 225, 0.82);
-      text-shadow: 0 1px 8px rgba(7, 14, 28, 0.85);
+      color: rgba(226, 232, 240, 0.86);
+      text-shadow: 0 1px 10px rgba(7, 14, 28, 0.85);
       white-space: nowrap;
     }
 
@@ -267,27 +194,28 @@
 
     .mode-pills {
       display: inline-flex;
-      background: rgba(11, 22, 40, 0.8);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 9px;
-      padding: 3px;
-      gap: 2px;
-      margin-left: 10px;
+      align-items: center;
+      gap: 16px;
+      background: transparent;
+      border: none;
+      padding: 0;
+      margin-left: 0;
     }
 
     .mode-pill {
       appearance: none;
       border: none;
+      border-bottom: 2px solid transparent;
       background: transparent;
       color: var(--text-secondary);
       font-family: var(--font-sans);
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 4px 0;
+      border-radius: 0;
       cursor: pointer;
       white-space: nowrap;
-      transition: all 0.14s ease;
+      transition: color 0.14s ease, border-color 0.14s ease;
     }
 
     .mode-pill:hover {
@@ -295,68 +223,76 @@
     }
 
     .mode-pill.active {
-      background: rgba(56, 189, 248, 0.2);
-      color: #e0f2fe;
+      background: transparent;
+      color: var(--text-bright);
+      border-bottom-color: var(--ice-blue);
+      font-weight: 700;
     }
 
+    /* Calm Horizontal Hub Tab Strip (No Pill Boxes) */
     .city-pills {
       display: flex;
       align-items: center;
-      gap: 4px;
-      background: rgba(11, 22, 40, 0.78);
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      overflow: visible;
+      gap: 22px;
+      background: transparent;
+      padding: 13px 0 11px;
+      border: none;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .city-pills::-webkit-scrollbar {
+      display: none;
     }
 
     .city-pill {
+      position: relative;
       appearance: none;
-      border: 1px solid transparent;
+      border: none;
       border-bottom: 2px solid transparent;
       background: transparent;
       color: var(--text-secondary);
       font-family: var(--font-sans);
-      font-weight: 700;
-      font-size: 0.81rem;
-      padding: 6px 12px;
-      border-radius: 7px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 4px 0 6px;
+      border-radius: 0;
       cursor: pointer;
       white-space: nowrap;
-      transition: all 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.14s ease, border-color 0.14s ease;
     }
 
-    .city-pill.status-fog {
-      border-bottom-color: #ef4444;
+    .city-pill.status-fog::after,
+    .city-pill.status-haze::after {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      flex-shrink: 0;
     }
 
-    .city-pill.status-haze {
-      border-bottom-color: #f59e0b;
+    .city-pill.status-fog::after {
+      background: #ef4444;
     }
 
-    .city-pill.status-clear {
-      border-bottom-color: rgba(148, 163, 184, 0.32);
+    .city-pill.status-haze::after {
+      background: #f59e0b;
     }
 
     .city-pill:hover {
       color: var(--text-bright);
-      background: rgba(148, 163, 184, 0.12);
+      background: transparent;
     }
 
     .city-pill.active {
-      background: var(--text-bright);
-      color: #0f172a;
-      border-color: #e2e8f0;
-      border-bottom-width: 2px;
-      box-shadow: 0 2px 8px rgba(2, 6, 23, 0.35);
-    }
-
-    .city-pill.active.status-fog {
-      border-bottom-color: #ef4444;
-    }
-
-    .city-pill.active.status-haze {
-      border-bottom-color: #f59e0b;
+      background: transparent;
+      color: var(--text-bright);
+      font-weight: 700;
+      border-bottom-color: var(--text-bright);
+      box-shadow: none;
     }
 
     .nav-actions {
@@ -386,13 +322,17 @@
     }
 
     .pill-btn.replay-btn {
-      background: rgba(180, 83, 9, 0.25);
-      border-color: rgba(245, 158, 11, 0.55);
-      color: #fde68a;
+      background: transparent;
+      border-color: rgba(245, 158, 11, 0.38);
+      color: #fbbf24;
+      font-weight: 600;
+      font-size: 0.78rem;
+      padding: 6px 11px;
     }
 
     .pill-btn.replay-btn:hover {
-      background: rgba(180, 83, 9, 0.4);
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.65);
     }
 
     /* Conditional Replay Banner */
@@ -427,16 +367,16 @@
       cursor: pointer;
     }
 
-    /* Airy Hero Winter Airport Window Card with Smooth Sky Transition */
+    /* Serene Widescreen Hero Winter Stage */
     .hero-window-card {
       position: relative;
-      margin: 18px 0 0;
-      min-height: 295px;
+      margin: 2px 0 0;
+      min-height: 308px;
       background: linear-gradient(180deg, #0c1a30 0%, #182e52 100%);
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      border-radius: 22px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 18px;
       overflow: hidden;
-      box-shadow: 0 22px 52px rgba(4, 10, 22, 0.52);
+      box-shadow: 0 18px 44px rgba(3, 8, 20, 0.42);
       transition: background 0.6s ease, border-color 0.45s ease;
     }
 
@@ -476,23 +416,23 @@
 
     .hero-action-btn {
       appearance: none;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      background: rgba(11, 22, 40, 0.72);
-      backdrop-filter: blur(8px);
+      border: 1px solid rgba(248, 250, 252, 0.18);
+      background: rgba(9, 19, 36, 0.42);
+      backdrop-filter: blur(6px);
       color: var(--text-bright);
       font-family: var(--font-sans);
-      font-weight: 700;
+      font-weight: 600;
       font-size: 0.78rem;
-      padding: 7px 13px;
-      border-radius: 999px;
+      padding: 6px 12px;
+      border-radius: 8px;
       cursor: pointer;
       white-space: nowrap;
       transition: all 0.14s ease;
     }
 
     .hero-action-btn:hover {
-      border-color: var(--ice-blue);
-      background: rgba(19, 34, 58, 0.92);
+      border-color: rgba(248, 250, 252, 0.42);
+      background: rgba(15, 29, 52, 0.68);
     }
 
     .rvr-ruler {
@@ -881,109 +821,104 @@
     }
 
     /* Departure Window Cards Strip Directly Below Hero Card */
+    /* Flat Open Outlook Timeline + Inline Options (Zero Card-in-Card) */
     .below-hero-controls {
-      margin-top: 14px;
-      padding: 16px 20px;
-      background: rgba(19, 34, 58, 0.88);
-      backdrop-filter: blur(10px);
-      border: 1px solid var(--line);
-      border-radius: 16px;
+      margin-top: 22px;
+      padding: 0;
+      background: transparent;
+      border: none;
+      border-radius: 0;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      box-shadow: 0 10px 28px rgba(4, 10, 22, 0.32);
+      gap: 0;
+      box-shadow: none;
     }
 
-    .controls-top-bar {
+    .outlook-head {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
-    }
-
-    .window-section-label {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+      margin-bottom: 10px;
     }
 
     .slider-title {
-      font-size: 0.9rem;
-      font-weight: 800;
-      color: var(--text-bright);
-      letter-spacing: -0.01em;
-    }
-
-    .slider-time-badge {
       font-family: var(--font-mono);
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 600;
-      color: var(--ice-blue);
-      background: rgba(56, 189, 248, 0.12);
-      padding: 3px 9px;
-      border-radius: 6px;
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
     }
 
-    /* 4 Clickable Horizontal Departure Window Cards */
     .window-cards-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0;
       width: 100%;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
     }
 
     .window-card {
       appearance: none;
       text-align: left;
-      min-height: 98px;
-      background: rgba(11, 22, 40, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 11px;
-      padding: 12px 14px;
+      min-width: 0;
+      min-height: 0;
+      background: transparent;
+      border: none;
+      border-right: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 0;
+      padding: 13px 15px;
       cursor: pointer;
       color: var(--text-main);
       font-family: var(--font-sans);
-      transition: all 0.16s ease;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
       position: relative;
       display: flex;
       flex-direction: column;
       justify-content: flex-start;
-      gap: 7px;
+      gap: 4px;
+    }
+
+    .window-card:last-child {
+      border-right: none;
     }
 
     .window-card:hover {
-      background: rgba(24, 43, 73, 0.92);
-      border-color: rgba(56, 189, 248, 0.45);
-      transform: translateY(-1px);
+      background: rgba(148, 163, 184, 0.06);
+      transform: none;
     }
 
     .window-card.active {
-      background: rgba(24, 45, 78, 0.98);
-      border-color: var(--ice-blue);
-      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 6px 16px rgba(3, 8, 20, 0.4);
+      background: rgba(56, 189, 248, 0.06);
+      border: none;
+      border-right: 1px solid rgba(148, 163, 184, 0.12);
+      box-shadow: inset 0 2px 0 #38bdf8;
+    }
+
+    .window-card.active:last-child {
+      border-right: none;
     }
 
     .window-card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
       width: 100%;
     }
 
     .window-card-title {
-      font-size: 0.82rem;
-      font-weight: 800;
-      color: var(--text-bright);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
     }
 
-    .window-card-utc {
-      font-family: var(--font-mono);
-      font-size: 0.69rem;
-      color: var(--text-secondary);
+    .window-card.active .window-card-title {
+      color: var(--text-bright);
     }
 
     .window-card-body {
@@ -996,53 +931,32 @@
 
     .window-card-vis {
       font-family: var(--font-mono);
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       font-weight: 600;
       color: var(--text-bright);
+      white-space: nowrap;
     }
 
     .window-card-tag {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
       font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 5px;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
+      padding: 0;
+      border: none;
+      background: transparent;
       white-space: nowrap;
       flex-shrink: 0;
     }
 
-    .window-card-tag.tag-clear {
-      background: rgba(16, 185, 129, 0.16);
-      color: #6ee7b7;
-      border: 1px solid rgba(16, 185, 129, 0.35);
-    }
+    .window-card-tag.tag-clear { color: #6ee7b7; }
+    .window-card-tag.tag-hazy { color: #fde68a; }
+    .window-card-tag.tag-foggy { color: #fca5a5; }
 
-    .window-card-tag.tag-hazy {
-      background: rgba(245, 158, 11, 0.16);
-      color: #fde68a;
-      border: 1px solid rgba(245, 158, 11, 0.38);
-    }
-
-    .window-card-tag.tag-foggy {
-      background: rgba(239, 68, 68, 0.18);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.42);
-    }
-
-    .best-window-pill {
-      display: inline-block;
-      align-self: flex-start;
-      margin-top: 2px;
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
+    .best-window-note {
+      font-family: var(--font-sans);
+      font-size: 0.7rem;
       font-weight: 600;
-      background: rgba(245, 158, 11, 0.22);
-      border: 1px solid rgba(245, 158, 11, 0.55);
-      color: #fde68a;
-      padding: 1px 6px;
-      border-radius: 4px;
+      color: #fbbf24;
     }
 
     .controls-right-group {
@@ -1211,100 +1125,50 @@
       color: var(--text-secondary);
     }
 
-    /* Below-Horizon Ground Section */
+    /* Open Flat Ground Section (No Boarding Pass / No Card Stacks) */
     .ground-section {
       position: relative;
       z-index: 2;
-      padding: 36px 0 68px;
+      padding: 0 0 64px;
     }
 
-    .section-card {
-      background: var(--card-surface);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 24px 26px;
-      box-shadow: 0 12px 32px rgba(4, 10, 22, 0.35);
-      margin-bottom: 24px;
-    }
-
-    /* Tactile Boarding Alert Pass */
     .section-card.boarding-pass {
       position: relative;
-      background: linear-gradient(180deg, #152642 0%, #102038 100%);
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      border-left: 4px solid var(--amber);
-      padding: 20px 26px 22px;
-    }
-
-    .pass-eyebrow {
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: #fde68a;
-      text-transform: uppercase;
-      margin-bottom: 4px;
-    }
-
-    .pass-perf {
-      position: relative;
-      margin: 16px -26px 16px;
-      border-top: 1px dashed rgba(148, 163, 184, 0.28);
-    }
-
-    .pass-perf::before,
-    .pass-perf::after {
-      content: '';
-      position: absolute;
-      top: -8px;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #0f1f3a;
-      border: 1px solid rgba(148, 163, 184, 0.26);
-    }
-
-    .pass-perf::before {
-      left: -8px;
-      border-left-color: transparent;
-    }
-
-    .pass-perf::after {
-      right: -8px;
-      border-right-color: transparent;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 0;
+      box-shadow: none;
+      padding: 24px 0;
+      margin-bottom: 0;
     }
 
     .card-header-row {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
-      margin-bottom: 0;
+      margin-bottom: 14px;
       gap: 12px;
-    }
-
-    .chai-title-group {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .pixel-chai-svg {
-      flex-shrink: 0;
-      background: #0b1628;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 3px;
+      flex-wrap: wrap;
     }
 
     .card-title {
-      font-size: 1.12rem;
-      font-weight: 800;
+      font-size: 0.98rem;
+      font-weight: 700;
       color: var(--text-bright);
     }
 
     .card-subtitle {
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .route-quiet-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
     }
 
     .watch-form {
@@ -1378,53 +1242,55 @@
       border-radius: 6px;
     }
 
-    /* Collapsible Bottom Accordion */
+    /* Quiet Flat Bottom Accordion */
     .accordion-card {
-      background: var(--card-surface);
-      border: 1px solid var(--line);
-      border-radius: 16px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 0;
       overflow: hidden;
-      box-shadow: 0 12px 32px rgba(4, 10, 22, 0.35);
+      box-shadow: none;
     }
 
     .accordion-trigger {
       width: 100%;
       appearance: none;
-      background: var(--card-surface);
+      background: transparent;
       border: none;
-      padding: 16px 22px;
+      padding: 18px 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
       font-family: var(--font-sans);
-      font-size: 0.95rem;
-      font-weight: 800;
-      color: var(--text-bright);
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-secondary);
       cursor: pointer;
       text-align: left;
+      transition: color 0.14s ease;
     }
 
     .accordion-trigger:hover {
-      background: var(--card-hover);
+      background: transparent;
+      color: var(--text-bright);
     }
 
     .accordion-badge {
       font-family: var(--font-mono);
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 600;
-      color: var(--ice-blue);
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      padding: 4px 10px;
-      border-radius: 6px;
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      padding: 0;
       white-space: nowrap;
     }
 
     .accordion-body {
       display: none;
-      border-top: 1px solid var(--line);
-      padding: 20px 22px;
-      background: #0e1b30;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      padding: 20px 0 24px;
+      background: transparent;
     }
 
     .accordion-body.open {
@@ -1582,162 +1448,129 @@
       color: var(--text-secondary);
     }
 
-    /* Progressive-Disclosure Connection Check Sub-Panel */
-    .flight-conn-toggle-row {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 14px;
-      background: rgba(9, 18, 34, 0.48);
-      border: 1px dashed rgba(148, 163, 184, 0.28);
-      border-radius: 11px;
-      font-size: 0.82rem;
-      color: #cbd5e1;
-      font-weight: 500;
+    /* Flat Inline Trip & Connection Row (No Nested Boxes) */
+    .trip-options {
+      padding: 18px 0 20px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
     }
 
-    .flight-conn-toggle-row.visible {
-      display: flex;
-    }
-
-    .flight-conn-toggle-btn {
-      appearance: none;
-      height: 30px;
-      padding: 0 12px;
-      border-radius: 8px;
-      border: 1px solid rgba(56, 189, 248, 0.38);
-      background: rgba(56, 189, 248, 0.12);
-      color: #bae6fd;
-      font-family: var(--font-sans);
-      font-size: 0.77rem;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: all 0.14s ease;
-    }
-
-    .flight-conn-toggle-btn:hover {
-      background: rgba(56, 189, 248, 0.22);
-      border-color: rgba(56, 189, 248, 0.65);
-      color: var(--text-bright);
-    }
-
-    .connection-panel {
-      display: none;
-      margin-top: 2px;
-      padding: 14px 16px;
-      background: rgba(9, 18, 34, 0.58);
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      border-radius: 12px;
-    }
-
-    .connection-panel.visible {
-      display: block;
-    }
-
-    .conn-panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 11px;
-    }
-
-    .conn-panel-title {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text-bright);
-      letter-spacing: -0.01em;
-    }
-
-    .conn-hide-btn {
-      appearance: none;
-      background: transparent;
-      border: none;
-      color: var(--text-secondary);
-      font-family: var(--font-sans);
-      font-size: 0.74rem;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 2px 4px;
-    }
-
-    .conn-hide-btn:hover {
-      color: var(--text-bright);
-    }
-
-    .conn-grid {
+    .trip-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px;
+      align-items: end;
     }
 
-    .conn-field {
+    .trip-grid.flights-simple {
+      grid-template-columns: minmax(190px, 240px) minmax(210px, 260px);
+      justify-content: start;
+    }
+
+    .trip-grid.trains-grid {
+      grid-template-columns: 1.5fr 0.9fr 1fr 1fr;
+    }
+
+    .trip-field {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
       min-width: 0;
     }
 
-    .conn-label {
+    .trip-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .trip-label {
       font-family: var(--font-mono);
       font-size: 0.65rem;
       font-weight: 600;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--text-secondary);
     }
 
-    .conn-field .dest-select {
-      width: 100%;
-      height: 36px;
-      font-size: 0.82rem;
+    .trip-swap-link {
+      appearance: none;
+      background: transparent;
+      border: none;
+      padding: 0;
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ice-blue);
+      cursor: pointer;
     }
 
-    .conn-field .plane-pills {
+    .trip-swap-link:hover {
+      text-decoration: underline;
+    }
+
+    .trip-field .dest-select {
+      width: 100%;
+      height: 36px;
+      background-color: rgba(11, 22, 40, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .trip-field .plane-pills {
       width: 100%;
       height: 36px;
       display: grid;
       grid-template-columns: 1fr 1fr;
+      background: rgba(11, 22, 40, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 8px;
     }
 
-    .conn-field .plane-pill {
+    .trip-field .plane-pill {
       justify-content: center;
       height: 28px;
-      font-size: 0.79rem;
+      font-size: 0.78rem;
+      font-weight: 600;
     }
 
     .conn-helper-note {
       margin-top: 10px;
-      font-size: 0.76rem;
+      font-size: 0.77rem;
       color: var(--text-secondary);
-      line-height: 1.4;
+      line-height: 1.45;
+      min-height: 0;
     }
 
     @media (max-width: 880px) {
-      .top-nav { flex-wrap: wrap; }
-      .city-pills { flex-wrap: wrap; }
-      .window-cards-grid { grid-template-columns: repeat(2, 1fr); }
+      .trip-grid.trains-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .radar-grid, .watch-form, .aws-grid { grid-template-columns: 1fr; }
-      .verdict-headline { font-size: 1.95rem; }
+      .verdict-headline { font-size: 1.92rem; }
       .hero-calm-body { padding: 24px 20px 8px; }
     }
 
-    @media (max-width: 780px) {
+    @media (max-width: 760px) {
       .hero-sky-telemetry { display: none; }
+      .window-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .window-card:nth-child(2n) { border-right: none; }
+      .window-card:nth-child(-n+2) { border-bottom: 1px solid rgba(148, 163, 184, 0.12); }
     }
 
     @media (max-width: 720px) {
       .container { padding: 0 14px; }
-      .below-hero-controls { padding: 14px; }
-      .window-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-      .window-card { min-width: 0; padding: 10px 11px; }
+      .trip-grid, .trip-grid.flights-simple, .trip-grid.trains-grid { grid-template-columns: 1fr; }
+      .window-card { padding: 11px 12px; }
       .window-card-body { flex-wrap: wrap; gap: 4px; }
-      .window-card-vis { font-size: 0.9rem; white-space: nowrap; }
-      .card-header-row { flex-wrap: wrap; gap: 8px; }
-      .conn-grid { grid-template-columns: 1fr; }
-      .flight-conn-toggle-row { flex-direction: column; align-items: flex-start; }
+      .window-card-vis { font-size: 0.9rem; }
+      .card-header-row { flex-direction: column; gap: 4px; }
+      .city-pills {
+        gap: 18px;
+        -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+        mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+        padding-right: 28px;
+      }
     }
   </style>
 </head>
@@ -1765,7 +1598,7 @@
     </svg>
 
     <div class="container">
-      <!-- Single-Row Top Header (Zero Dots/Squares) -->
+      <!-- Flat Borderless Header -->
       <header class="top-nav">
         <div class="brand">
           <span id="healthDot" style="display:none;"></span>
@@ -1776,21 +1609,22 @@
           </div>
         </div>
 
-        <nav class="city-pills" id="city-pills" aria-label="North India Airports">
-          <span id="cityPills" style="display:none;"></span>
-          <button type="button" class="city-pill active" data-icao="VIDP">Delhi</button>
-          <button type="button" class="city-pill" data-icao="VICG">Chandigarh</button>
-          <button type="button" class="city-pill" data-icao="VIAR">Amritsar</button>
-          <button type="button" class="city-pill" data-icao="VILK">Lucknow</button>
-          <button type="button" class="city-pill" data-icao="VIJP">Jaipur</button>
-          <button type="button" class="city-pill" data-icao="VISR">Srinagar</button>
-        </nav>
-
         <div class="nav-actions">
           <button type="button" class="pill-btn replay-btn" id="btn-replay">Demo: Jan '24 Fog</button>
           <button type="button" id="btnReplay" style="display:none;"></button>
         </div>
       </header>
+
+      <!-- Calm Borderless Hub Strip -->
+      <nav class="city-pills" id="city-pills" aria-label="North India Airports">
+        <span id="cityPills" style="display:none;"></span>
+        <button type="button" class="city-pill active" data-icao="VIDP">Delhi</button>
+        <button type="button" class="city-pill" data-icao="VICG">Chandigarh</button>
+        <button type="button" class="city-pill" data-icao="VIAR">Amritsar</button>
+        <button type="button" class="city-pill" data-icao="VILK">Lucknow</button>
+        <button type="button" class="city-pill" data-icao="VIJP">Jaipur</button>
+        <button type="button" class="city-pill" data-icao="VISR">Srinagar</button>
+      </nav>
 
       <!-- Conditional Replay Banner -->
       <div class="replay-banner" id="replay-banner">
@@ -1799,21 +1633,16 @@
         <button type="button" id="btnReturnLive" style="display:none;"></button>
       </div>
 
-      <!-- Airy Hero Winter Airport Window Card -->
+      <!-- Serene Widescreen Hero Winter Stage -->
       <div class="hero-window-card" id="heroWindowCard">
         <div class="window-illustration">
           <!-- Genuine 3-Layer Semi-Transparent Moving Winter Fog Plumes -->
           <canvas id="fogPlumeCanvas" width="960" height="360"></canvas>
 
-          <!-- Weightless Editorial Sky Telemetry Whisper -->
+          <!-- Weightless 2-Line Sky Telemetry Whisper -->
           <div class="hero-sky-telemetry" id="hero-sky-telemetry" aria-hidden="true">
             <div class="hero-sky-vis" id="hero-sky-vis">--</div>
-            <div class="hero-sky-sub" id="hero-sky-sub">Loading live data...</div>
-            <div class="hero-sky-gauge">
-              <div class="hero-sky-gauge-fill" id="hero-sky-bar-fill"></div>
-              <div class="hero-sky-gauge-min" id="hero-sky-bar-min"></div>
-            </div>
-            <div class="hero-sky-gauge-label" id="hero-sky-gauge-label">Needs 50 m to take off</div>
+            <div class="hero-sky-sub" id="hero-sky-sub">Loading...</div>
           </div>
 
           <section class="hero-calm-body">
@@ -1830,8 +1659,8 @@
             </p>
 
             <div class="hero-actions-row">
-              <button type="button" class="hero-action-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Voice Briefing</span></button>
-              <button type="button" class="hero-action-btn" id="btn-copy-family">Share with Family</button>
+              <button type="button" class="hero-action-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Listen (EN/HI)</span></button>
+              <button type="button" class="hero-action-btn" id="btn-copy-family">Copy update</button>
             </div>
 
             <!-- Null-safe hidden spans for JS compatibility -->
@@ -2257,61 +2086,52 @@
         </div>
       </div>
 
-      <!-- 4 Clickable "When is your flight?" Departure Window Cards Strip -->
+      <!-- Flat 24-Hour Fog Outlook Timeline + Inline Trip Options -->
       <div class="below-hero-controls">
-        <div class="controls-top-bar">
-          <div class="window-section-label">
-            <span class="slider-title" id="slider-title">When is your flight?</span>
-            <span id="scrubberLabel" style="display:none;">Right Now</span>
-          </div>
+        <div class="outlook-head">
+          <span class="slider-title" id="slider-title">24-hour fog outlook</span>
+          <span id="scrubberLabel" style="display:none;">Right Now</span>
+          <span class="leadtime-note" id="leadtime-note"></span>
+        </div>
 
-          <div class="controls-right-group">
-            <select id="dest-select" class="dest-select" aria-label="Destination airport">
-              <option value="">Flying to...</option>
-              <option value="VIDP">Delhi (DEL)</option>
-              <option value="VICG">Chandigarh (IXC)</option>
-              <option value="VIAR">Amritsar (ATQ)</option>
-              <option value="VILK">Lucknow (LKO)</option>
-              <option value="VIJP">Jaipur (JAI)</option>
-              <option value="VISR">Srinagar (SXR)</option>
-            </select>
+        <div class="window-cards-grid" id="windowCards" role="radiogroup" aria-label="Forecast time window"></div>
 
-            <button type="button" class="swap-btn" id="btn-swap-route" style="display:none;">Swap</button>
-
-            <div class="plane-pills" id="plane-pills-group" aria-label="Aircraft type">
-              <button type="button" class="plane-pill active" id="plane-jet"><span id="tierJet">Regular Flight</span></button>
-              <button type="button" class="plane-pill" id="plane-regional"><span id="tierRegional">Small Plane</span></button>
+        <div class="trip-options">
+          <div class="trip-grid" id="trip-grid">
+            <div class="trip-field" id="field-dest">
+              <div class="trip-label-row">
+                <label class="trip-label" id="lbl-dest" for="dest-select">Destination</label>
+                <button type="button" class="trip-swap-link" id="btn-swap-route" style="display:none;">Swap</button>
+              </div>
+              <select id="dest-select" class="dest-select" aria-label="Destination airport">
+                <option value="">Single airport</option>
+                <option value="VIDP">Delhi (DEL)</option>
+                <option value="VICG">Chandigarh (IXC)</option>
+                <option value="VIAR">Amritsar (ATQ)</option>
+                <option value="VILK">Lucknow (LKO)</option>
+                <option value="VIJP">Jaipur (JAI)</option>
+                <option value="VISR">Srinagar (SXR)</option>
+              </select>
             </div>
-          </div>
-        </div>
 
-        <div class="leadtime-note" id="leadtime-note">Tracks live airport visibility and sunrise burn-off to spot fog delays 2-3 hours before airline SMS.</div>
+            <div class="trip-field" id="field-aircraft">
+              <label class="trip-label">Aircraft</label>
+              <div class="plane-pills" id="plane-pills-group" aria-label="Aircraft type">
+                <button type="button" class="plane-pill active" id="plane-jet"><span id="tierJet">Regular jet</span></button>
+                <button type="button" class="plane-pill" id="plane-regional"><span id="tierRegional">Small plane</span></button>
+              </div>
+            </div>
 
-        <!-- 4 Horizontal Clickable Departure Window Cards -->
-        <div class="window-cards-grid" id="windowCards" role="radiogroup" aria-label="Departure time window"></div>
-
-        <!-- Progressive-Disclosure Toggle Row (Flights mode, shown only when a destination is picked) -->
-        <div class="flight-conn-toggle-row" id="flight-conn-toggle-row">
-          <span id="flight-conn-prompt">Have a connecting flight? Check if fog puts your layover at risk.</span>
-          <button type="button" class="flight-conn-toggle-btn" id="btn-toggle-flight-conn">Check layover +</button>
-        </div>
-
-        <!-- Dedicated Labeled Connection Check Panel (Flights layover or Trains transfer) -->
-        <div class="connection-panel" id="connection-panel">
-          <div class="conn-panel-head">
-            <span class="conn-panel-title" id="conn-panel-title">Connection check</span>
-            <button type="button" class="conn-hide-btn" id="btn-hide-flight-conn" style="display:none;">Hide layover &minus;</button>
-          </div>
-          <div class="conn-grid">
-            <div class="conn-field">
-              <label class="conn-label" id="lbl-conn-gap" for="rail-layover-select">Connection time</label>
+            <div class="trip-field" id="field-gap" style="display:none;">
+              <label class="trip-label" id="lbl-conn-gap" for="flight-layover-select">Layover</label>
               <select id="flight-layover-select" class="dest-select" aria-label="Layover time" style="display:none;">
+                <option value="0" selected>Direct (none)</option>
                 <option value="60">60 mins</option>
-                <option value="90" selected>90 mins</option>
+                <option value="90">90 mins</option>
                 <option value="120">2 hours</option>
                 <option value="180">3 hours</option>
               </select>
-              <select id="rail-layover-select" class="dest-select" aria-label="Connection time" style="display:none;">
+              <select id="rail-layover-select" class="dest-select" aria-label="Connection gap" style="display:none;">
                 <option value="30">30 mins</option>
                 <option value="45" selected>45 mins</option>
                 <option value="60">60 mins</option>
@@ -2319,8 +2139,9 @@
                 <option value="120">2 hours</option>
               </select>
             </div>
-            <div class="conn-field">
-              <label class="conn-label" id="lbl-conn-delay" for="leg1-delay-select">First train delay</label>
+
+            <div class="trip-field" id="field-delay" style="display:none;">
+              <label class="trip-label" id="lbl-conn-delay" for="leg1-delay-select">First train</label>
               <select id="leg1-delay-select" class="dest-select" aria-label="First train or flight delay">
                 <option value="0" selected>Auto (from fog)</option>
                 <option value="20">+20 mins late</option>
@@ -2330,15 +2151,16 @@
                 <option value="90">+90 mins late</option>
               </select>
             </div>
-            <div class="conn-field">
-              <label class="conn-label" id="lbl-conn-fresh">Tracking updates</label>
-              <div class="plane-pills" id="rail-freshness-group" aria-label="Tracking update freshness">
+
+            <div class="trip-field" id="field-fresh" style="display:none;">
+              <label class="trip-label" id="lbl-conn-fresh">Updates</label>
+              <div class="plane-pills" id="rail-freshness-group" aria-label="Update freshness">
                 <button type="button" class="plane-pill active" id="rail-fresh-live" title="Recent live status update (5 min safety buffer)">Live</button>
                 <button type="button" class="plane-pill" id="rail-fresh-patchy" title="No update for over an hour (adds 25 min safety buffer)">Stale (1h+)</button>
               </div>
             </div>
           </div>
-          <div class="conn-helper-note" id="conn-helper-note"></div>
+          <div class="conn-helper-note" id="conn-helper-note" style="display:none;"></div>
         </div>
 
         <div class="voice-drawer" id="voice-drawer">
@@ -2352,60 +2174,41 @@
     </div>
   </div>
 
-  <!-- Spacious Ground Section -->
+  <!-- Quiet Open Ground Section -->
   <main class="ground-section">
     <div class="container">
-      <!-- Tactile Boarding Alert Pass -->
+      <!-- Flat Fog Alert Strip -->
       <section class="section-card boarding-pass" id="alert-card">
         <div id="alertSection">
           <div class="card-header-row">
-            <div class="chai-title-group">
-              <!-- Crisp 32x32 Pixel-Art Steaming Winter Chai/Cocoa Mug -->
-              <svg class="pixel-chai-svg" width="32" height="32" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                <rect x="6" y="2" width="1" height="2" fill="#bae6fd"/>
-                <rect x="9" y="1" width="1" height="2" fill="#e0f2fe"/>
-                <rect x="7" y="4" width="1" height="1" fill="#e0f2fe"/>
-                <rect x="4" y="6" width="7" height="1" fill="#fde68a"/>
-                <rect x="4" y="7" width="7" height="6" fill="#d97706"/>
-                <rect x="5" y="8" width="5" height="1" fill="#fef3c7"/>
-                <rect x="5" y="10" width="5" height="2" fill="#b45309"/>
-                <rect x="11" y="7" width="2" height="1" fill="#f59e0b"/>
-                <rect x="12" y="8" width="1" height="3" fill="#f59e0b"/>
-                <rect x="11" y="11" width="2" height="1" fill="#f59e0b"/>
-                <rect x="3" y="13" width="9" height="1" fill="#94a3b8"/>
-              </svg>
-              <div>
-                <div class="pass-eyebrow" id="alert-eyebrow">MORNING WAKE-UP ALERT</div>
-                <h2 class="card-title" id="alert-title">Morning Flight Alert</h2>
-                <p class="card-subtitle" id="alert-subtitle">Get notified if runway visibility drops below takeoff minimums before you book your cab.</p>
-              </div>
+            <div>
+              <span id="alert-eyebrow" style="display:none;"></span>
+              <h2 class="card-title" id="alert-title">Get a fog alert</h2>
+              <p class="card-subtitle" id="alert-subtitle">Email or ntfy:topic for a live phone ping if visibility drops below safe limits.</p>
             </div>
-            <span class="accordion-badge" id="watch-airport-badge">DELHI</span>
+            <span class="route-quiet-tag" id="watch-airport-badge">DELHI</span>
           </div>
-
-          <div class="pass-perf" aria-hidden="true"></div>
 
           <form class="watch-form" id="watch-form">
             <span id="watchForm" style="display:none;"></span>
             <input type="text" class="input-field" id="watch-flight" placeholder="Flight # (e.g. 6E-204)" required />
             <input type="text" id="inputFlight" style="display:none;" />
-            <input type="text" class="input-field" id="watch-contact" placeholder="Email or ntfy:your-topic (optional phone ping)" required />
+            <input type="text" class="input-field" id="watch-contact" placeholder="Email or ntfy:your-topic" required />
             <input type="text" id="inputContact" style="display:none;" />
-            <button type="submit" class="arm-btn" id="btn-arm-watch">Arm Flight Alert</button>
+            <button type="submit" class="arm-btn" id="btn-arm-watch">Notify me</button>
           </form>
 
-          <div class="watch-helper">Save an alert with your email, or enter <code>ntfy:your-name</code> and open ntfy.sh/your-name for an instant live phone notification during the demo.</div>
           <div class="watch-feedback" id="watchFeedback"></div>
           <div class="watches-list" id="watches-list"></div>
           <div id="watchesList" style="display:none;"></div>
         </div>
       </section>
 
-      <!-- Collapsible Bottom Accordion for Pilots & Judges -->
+      <!-- Quiet Collapsible Technical Drawer -->
       <section class="accordion-card">
         <button type="button" class="accordion-trigger" id="accordion-trigger" aria-expanded="false">
-          <span id="accordionBtn">Live Radar &amp; AWS System Details</span>
-          <span class="accordion-badge" id="accordion-chevron"><span id="accordionStateText">Show Details +</span></span>
+          <span id="accordionBtn">Radar, Raw METAR &amp; AWS System Trace</span>
+          <span class="accordion-badge" id="accordion-chevron"><span id="accordionStateText">Show +</span></span>
         </button>
 
         <div class="accordion-body" id="accordion-body">
@@ -2715,13 +2518,10 @@
       parts.push(Number(walkMin) + 'm ' + stationCode + ' walk');
       if (Number(bufMin) >= 20) {
         parts.push(Number(bufMin) + 'm stale buffer');
-      } else if (Number(delayMin) > 0 || Number(margin) < 15) {
-        parts.push(Number(bufMin) + 'm live buffer');
       }
       const m = Number(margin);
       const outcome = m >= 0 ? ('+' + m + 'm spare') : (Math.abs(m) + 'm short');
-      const derivedAction = alertAction || (m < 0 ? 'REBOOK_NOW' : (m < 15 ? 'WARN_EARLY' : 'HOLD_SILENT'));
-      return '<span>' + parts.join(' \u00B7 ') + ' \u00B7 <strong>' + outcome + '</strong></span>' + formatPolicyPillHtml(derivedAction);
+      return parts.join(' \u00B7 ') + ' \u2014 <strong>' + outcome + '</strong>';
     }
 
     function computeRailVerdictLocal(origSnap, destSnap, visM) {
@@ -2872,7 +2672,7 @@
         if (!conn) return;
         const strip = document.getElementById('rail-math-strip');
         if (strip && typeof conn.effective_margin_min === 'number') {
-          strip.style.display = 'flex';
+          strip.style.display = 'block';
           strip.innerHTML = formatRailBreakdownHtml(
             conn.scheduled_layover_min,
             conn.estimated_delay_min,
@@ -2919,7 +2719,7 @@
         if (strip && typeof apiRes.effective_margin_min === 'number') {
           const tMeta = RAIL_HUB_META[apiRes.transfer_station_code] || null;
           const tLabel = tMeta ? tMeta.short : apiRes.transfer_station_code;
-          strip.style.display = 'flex';
+          strip.style.display = 'block';
           strip.innerHTML = formatRailBreakdownHtml(
             apiRes.scheduled_layover_min,
             apiRes.estimated_delay_min,
@@ -2948,39 +2748,17 @@
     function updateHeroSkyTelemetry(visM, tempText, windKmh, catCategory, isTrainMode, reqMin) {
       const visEl = document.getElementById('hero-sky-vis');
       const subEl = document.getElementById('hero-sky-sub');
-      const fillEl = document.getElementById('hero-sky-bar-fill');
-      const minEl = document.getElementById('hero-sky-bar-min');
-      const lblEl = document.getElementById('hero-sky-gauge-label');
-      if (!visEl || !subEl || !fillEl || !minEl || !lblEl) return;
+      if (!visEl || !subEl) return;
 
       const numVis = Math.max(0, Number(visM || 0));
       visEl.textContent = formatVisHuman(numVis);
       if (isTrainMode) {
         const sc = numVis >= 800 ? 110 : (numVis >= 200 ? 75 : 50);
-        const speedWord = numVis >= 800 ? 'Normal speed' : (numVis >= 200 ? 'Fog speed' : 'Slow crawl');
-        subEl.textContent = speedWord + ' (' + sc + ' km/h) \u00B7 ' + tempText;
+        subEl.textContent = tempText + ' \u00B7 ' + sc + ' km/h';
       } else {
-        const visWord = numVis < 200 ? 'Dense fog' : (numVis < 800 ? 'Light fog' : 'Clear visibility');
         const windWord = windKmh <= 6 ? 'Calm' : (windKmh + ' km/h');
-        subEl.textContent = visWord + ' \u00B7 ' + tempText + ' \u00B7 ' + windWord;
+        subEl.textContent = tempText + ' \u00B7 ' + windWord;
       }
-
-      const scaleMax = 1200;
-      const fillPct = Math.max(4, Math.min(100, (numVis / scaleMax) * 100));
-      const minMark = isTrainMode ? 800 : Math.max(50, Math.min(800, Number(reqMin || 50)));
-      const minPct = Math.max(4, Math.min(92, (minMark / scaleMax) * 100));
-      fillEl.style.width = fillPct.toFixed(1) + '%';
-      minEl.style.left = minPct.toFixed(1) + '%';
-      if (numVis < (isTrainMode ? 200 : Math.max(120, Number(reqMin || 50)))) {
-        fillEl.style.backgroundColor = '#ef4444';
-      } else if (numVis < 800) {
-        fillEl.style.backgroundColor = '#f59e0b';
-      } else {
-        fillEl.style.backgroundColor = '#38bdf8';
-      }
-      lblEl.textContent = isTrainMode
-        ? 'Slows down under 800 m'
-        : ('Needs ' + minMark + ' m' + (state.planeMode === 'regional' ? ' (Small Plane)' : ' to take off'));
     }
 
     let currentVisMeters = 2300;
@@ -3488,8 +3266,8 @@
 
         const slotEntry = burnoff[clampedIdx];
         const timeLabel = orderIdx === 0
-          ? 'Live now'
-          : (slotEntry && slotEntry.time_utc ? formatCardTimeIst(slotEntry.time_utc) : slot.fallbackUtc);
+          ? 'Now'
+          : (slotEntry && slotEntry.time_utc ? formatCardTimeIst(slotEntry.time_utc).replace(' IST', '') : slot.title);
 
         const isTrain = state.travelMode === 'trains';
         const verdict = isTrain
@@ -3510,7 +3288,7 @@
 
         let badgeHtml = '';
         if (orderIdx === bestClearSlotOrder) {
-          badgeHtml = '<span class="best-window-pill">Best Clear Window</span>';
+          badgeHtml = '<span class="best-window-note">Best clear window</span>';
         }
 
         const visDisplay = dest
@@ -3523,14 +3301,13 @@
 
         btn.innerHTML =
           '<div class="window-card-head">' +
-            '<span class="window-card-title">' + slot.title + '</span>' +
-            '<span class="window-card-utc">' + timeLabel + '</span>' +
+            '<span class="window-card-title">' + timeLabel + '</span>' +
+            '<span class="window-card-tag ' + verdict.cls + '">' + verdict.label + '</span>' +
           '</div>' +
           '<div class="window-card-body">' +
             '<span class="window-card-vis">' + visDisplay + '</span>' +
-            '<span class="window-card-tag ' + verdict.cls + '">' + verdict.label + '</span>' +
-          '</div>' +
-          badgeHtml;
+            badgeHtml +
+          '</div>';
 
         btn.addEventListener('click', () => {
           state.scrubIndex = orderIdx === 0 ? 0 : clampedIdx;
@@ -3801,7 +3578,7 @@
         const plate = document.getElementById('pixelRailNameplate');
         if (plate && rv.transferCode) plate.textContent = rv.transferCode;
         if (mathStrip) {
-          mathStrip.style.display = 'flex';
+          mathStrip.style.display = 'block';
           mathStrip.innerHTML = rv.mathHtml;
           mathStrip.className = 'rail-math-strip' + (rv.mathClass ? (' ' + rv.mathClass) : '');
         }
@@ -3813,7 +3590,7 @@
         setElText('heroAdvice', fc.advice);
         setElText('verdictPill', fc.pill);
         if (mathStrip) {
-          mathStrip.style.display = 'flex';
+          mathStrip.style.display = 'block';
           mathStrip.innerHTML = fc.mathHtml;
           mathStrip.className = 'rail-math-strip' + (fc.mathClass ? (' ' + fc.mathClass) : '');
         }
@@ -4277,12 +4054,12 @@
       const watchFlightInput = document.getElementById('watch-flight');
       const armBtn = document.getElementById('btn-arm-watch');
 
-      const flightConnToggleRow = document.getElementById('flight-conn-toggle-row');
-      const flightConnPrompt = document.getElementById('flight-conn-prompt');
-      const btnToggleFlightConn = document.getElementById('btn-toggle-flight-conn');
-      const btnHideFlightConn = document.getElementById('btn-hide-flight-conn');
-      const connectionPanel = document.getElementById('connection-panel');
-      const connPanelTitle = document.getElementById('conn-panel-title');
+      const tripGrid = document.getElementById('trip-grid');
+      const fieldAircraft = document.getElementById('field-aircraft');
+      const fieldGap = document.getElementById('field-gap');
+      const fieldDelay = document.getElementById('field-delay');
+      const fieldFresh = document.getElementById('field-fresh');
+      const lblDest = document.getElementById('lbl-dest');
       const lblConnGap = document.getElementById('lbl-conn-gap');
       const lblConnDelay = document.getElementById('lbl-conn-delay');
       const lblConnFresh = document.getElementById('lbl-conn-fresh');
@@ -4292,53 +4069,41 @@
         const tr = state.travelMode === 'trains';
         const activeDest = tr ? getActiveRailDest() : getActiveDest();
         const hasFlightDest = !tr && Boolean(activeDest);
-        const showFlightOpen = hasFlightDest && Boolean(state.flightConnOpen) && Number(state.flightLayoverMin || 0) > 0;
-        const showTrainPanel = tr && Boolean(activeDest);
-        const showPanel = showTrainPanel || showFlightOpen;
+        const showFlightDetails = hasFlightDest && Boolean(state.flightConnOpen) && Number(state.flightLayoverMin || 0) > 0;
+        const showTrainDetails = tr && Boolean(activeDest);
+        const showDetails = showTrainDetails || showFlightDetails;
 
-        if (flightConnToggleRow) {
-          flightConnToggleRow.classList.toggle('visible', hasFlightDest && !showFlightOpen);
+        if (tripGrid) {
+          tripGrid.classList.toggle('trains-grid', showTrainDetails);
+          tripGrid.classList.toggle('flights-simple', !tr && !hasFlightDest);
         }
-        if (flightConnPrompt && hasFlightDest) {
-          flightConnPrompt.textContent = 'Have a connecting flight at ' + activeDest.city + '? Check if fog puts your layover at risk.';
-        }
-        if (connectionPanel) {
-          connectionPanel.classList.toggle('visible', showPanel);
-        }
-        if (btnHideFlightConn) {
-          btnHideFlightConn.style.display = showFlightOpen ? 'inline-block' : 'none';
-        }
-        if (connPanelTitle) {
-          if (showTrainPanel) {
-            const m = RAIL_HUB_META[activeDest.station_code] || RAIL_HUB_META.NDLS;
-            connPanelTitle.textContent = 'Connection check at ' + m.name;
-          } else if (showFlightOpen) {
-            connPanelTitle.textContent = 'Layover check at ' + activeDest.city;
-          }
-        }
+        if (fieldAircraft) fieldAircraft.style.display = tr ? 'none' : 'flex';
+        if (fieldGap) fieldGap.style.display = (tr ? showTrainDetails : hasFlightDest) ? 'flex' : 'none';
+        if (fieldDelay) fieldDelay.style.display = showDetails ? 'flex' : 'none';
+        if (fieldFresh) fieldFresh.style.display = showDetails ? 'flex' : 'none';
+
+        if (lblDest) lblDest.textContent = tr ? 'Changing at' : 'Destination';
         if (lblConnGap) {
-          lblConnGap.textContent = tr ? 'Connection time' : 'Layover time';
+          lblConnGap.textContent = tr ? 'Connection gap' : 'Layover';
           lblConnGap.setAttribute('for', tr ? 'rail-layover-select' : 'flight-layover-select');
         }
-        if (lblConnDelay) lblConnDelay.textContent = tr ? 'First train delay' : 'First flight delay';
-        if (lblConnFresh) lblConnFresh.textContent = tr ? 'Tracking updates' : 'Airline updates';
+        if (lblConnDelay) lblConnDelay.textContent = tr ? 'First train' : 'First flight';
+        if (lblConnFresh) lblConnFresh.textContent = 'Updates';
 
         if (flightLayoverSelect) {
-          flightLayoverSelect.style.display = showFlightOpen ? 'block' : 'none';
-          if (showFlightOpen) {
-            const wantLay = String(Number(state.flightLayoverMin || 90));
-            const hasOpt = Array.from(flightLayoverSelect.options).some((o) => o.value === wantLay);
-            if (!hasOpt) {
-              const ex = document.createElement('option');
-              ex.value = wantLay;
-              ex.textContent = wantLay + ' mins';
-              flightLayoverSelect.appendChild(ex);
-            }
-            flightLayoverSelect.value = wantLay;
+          flightLayoverSelect.style.display = (!tr && hasFlightDest) ? 'block' : 'none';
+          const wantLay = String(showFlightDetails ? Number(state.flightLayoverMin || 0) : 0);
+          const hasOpt = Array.from(flightLayoverSelect.options).some((o) => o.value === wantLay);
+          if (!hasOpt && Number(wantLay) > 0) {
+            const ex = document.createElement('option');
+            ex.value = wantLay;
+            ex.textContent = wantLay + ' mins';
+            flightLayoverSelect.appendChild(ex);
           }
+          flightLayoverSelect.value = wantLay;
         }
         if (railSelect) {
-          railSelect.style.display = showTrainPanel ? 'block' : 'none';
+          railSelect.style.display = showTrainDetails ? 'block' : 'none';
           railSelect.value = String(Number(state.railLayoverMin || 45));
         }
         if (leg1DelaySelect) {
@@ -4352,41 +4117,27 @@
           }
           leg1DelaySelect.value = wantDelay;
         }
-        if (connHelperNote && showPanel) {
-          const isStale = Number(state.railDataAgeMin || 5) >= 60;
-          if (showTrainPanel) {
-            const m = RAIL_HUB_META[activeDest.station_code] || RAIL_HUB_META.NDLS;
-            connHelperNote.textContent = isStale
-              ? 'Includes ' + m.transferMin + ' min walk across ' + m.short + ' (' + m.platforms + ' platforms). Tracking hasn\'t refreshed in 1h+, so FogGate adds a 25 min safety buffer to warn you early.'
-              : 'Includes ' + m.transferMin + ' min walk across ' + m.short + ' (' + m.platforms + ' platforms) and a 5 min live safety buffer.';
+        if (connHelperNote) {
+          if (showDetails) {
+            const isStale = Number(state.railDataAgeMin || 5) >= 60;
+            connHelperNote.style.display = 'block';
+            if (showTrainDetails) {
+              const m = RAIL_HUB_META[activeDest.station_code] || RAIL_HUB_META.NDLS;
+              connHelperNote.textContent = isStale
+                ? m.transferMin + 'm walk at ' + m.short + ' (' + m.platforms + ' platforms) + 25m safety buffer for stale (1h+) tracking.'
+                : m.transferMin + 'm walk at ' + m.short + ' (' + m.platforms + ' platforms) + 5m live buffer.';
+            } else {
+              const aMeta = AIRPORT_TRANSFER_META[activeDest.icao] || { transferMin: 35 };
+              connHelperNote.textContent = isStale
+                ? aMeta.transferMin + 'm gate transfer at ' + activeDest.city + ' + 25m safety buffer for stale (1h+) updates.'
+                : aMeta.transferMin + 'm gate transfer at ' + activeDest.city + ' + 5m live buffer.';
+            }
           } else {
-            const aMeta = AIRPORT_TRANSFER_META[activeDest.icao] || { transferMin: 35 };
-            connHelperNote.textContent = isStale
-              ? 'Includes ' + aMeta.transferMin + ' min gate transfer at ' + activeDest.city + '. Airline updates are stale (1h+), so FogGate adds a 25 min safety buffer.'
-              : 'Includes ' + aMeta.transferMin + ' min gate transfer at ' + activeDest.city + ' and a 5 min live safety buffer.';
+            connHelperNote.style.display = 'none';
           }
         }
       }
       window.__syncLayoverControlsVisibility = syncLayoverControlsVisibility;
-
-      if (btnToggleFlightConn) {
-        btnToggleFlightConn.addEventListener('click', () => {
-          state.flightConnOpen = true;
-          if (!state.flightLayoverMin || state.flightLayoverMin <= 0) state.flightLayoverMin = 90;
-          syncLayoverControlsVisibility();
-          renderHero();
-        });
-      }
-
-      if (btnHideFlightConn) {
-        btnHideFlightConn.addEventListener('click', () => {
-          state.flightConnOpen = false;
-          state.flightLayoverMin = 0;
-          state.reportedDelayMin = 0;
-          syncLayoverControlsVisibility();
-          renderHero();
-        });
-      }
 
       function refreshDestLabels() {
         if (!destSelectEl) return;
@@ -4395,16 +4146,16 @@
         if (tr) {
           const prev = state.destRailCode === state.currentRailCode ? '' : state.destRailCode;
           state.destRailCode = prev;
-          destSelectEl.setAttribute('aria-label', 'Connecting railway station');
+          destSelectEl.setAttribute('aria-label', 'Changing at railway station');
           const ph = document.createElement('option');
           ph.value = '';
-          ph.textContent = 'Single station (no transfer)';
+          ph.textContent = 'Single station';
           destSelectEl.appendChild(ph);
           RAIL_HUB_ORDER.forEach((code) => {
             const m = RAIL_HUB_META[code];
             const o = document.createElement('option');
             o.value = code;
-            o.textContent = 'Connecting at ' + m.short + ' (' + m.platforms + ' platforms)';
+            o.textContent = m.short + ' (' + m.platforms + ' platforms)';
             if (code === state.currentRailCode) o.disabled = true;
             destSelectEl.appendChild(o);
           });
@@ -4414,7 +4165,7 @@
           state.destIcao = prev;
           destSelectEl.setAttribute('aria-label', 'Destination airport');
           const opts = [
-            ['', 'Flying to...'],
+            ['', 'Single airport'],
             ['VIDP', 'Delhi (DEL)'],
             ['VICG', 'Chandigarh (IXC)'],
             ['VIAR', 'Amritsar (ATQ)'],
@@ -4451,16 +4202,16 @@
         syncLayoverControlsVisibility();
         if (airportSvg) airportSvg.style.display = tr ? 'none' : 'block';
         if (railSvg) railSvg.style.display = tr ? 'block' : 'none';
-        setElText('slider-title', tr ? 'When is your train?' : 'When is your flight?');
-        setElText('alert-eyebrow', tr ? 'RAIL CONNECTION ALERT' : 'MORNING WAKE-UP ALERT');
-        setElText('alert-title', tr ? 'Train Connection Alert' : 'Morning Flight Alert');
+        setElText('slider-title', '24-hour fog outlook');
+        setElText('alert-eyebrow', tr ? 'RAIL ALERT' : 'FOG ALERT');
+        setElText('alert-title', tr ? 'Get a connection alert' : 'Get a fog alert');
         setElText(
           'alert-subtitle',
           tr
-            ? 'Get notified if fog delays or stale tracking put your train connection at risk.'
-            : 'Get notified if runway visibility drops below takeoff minimums before you book your cab.'
+            ? 'Email or ntfy:topic for a live phone ping if fog threatens your train transfer.'
+            : 'Email or ntfy:topic for a live phone ping if visibility drops below safe limits.'
         );
-        if (armBtn) armBtn.textContent = tr ? 'Arm Train Alert' : 'Arm Flight Alert';
+        if (armBtn) armBtn.textContent = 'Notify me';
         if (watchFlightInput) {
           watchFlightInput.placeholder = tr ? 'Train # (e.g. 12004 -> 12420)' : 'Flight # (e.g. 6E-204)';
         }
@@ -4503,6 +4254,7 @@
       if (flightLayoverSelect) {
         flightLayoverSelect.addEventListener('change', () => {
           state.flightLayoverMin = parseInt(flightLayoverSelect.value, 10) || 0;
+          state.flightConnOpen = state.flightLayoverMin > 0;
           if (state.flightLayoverMin <= 0) state.reportedDelayMin = 0;
           syncLayoverControlsVisibility();
           renderHero();
@@ -4612,7 +4364,7 @@
           await copyTextWithFallback(msg);
           copyFamilyBtn.textContent = 'Copied';
           setTimeout(() => {
-            copyFamilyBtn.textContent = 'Share with Family';
+            copyFamilyBtn.textContent = 'Copy update';
           }, 2200);
         });
       }
@@ -4791,7 +4543,7 @@
           if (!body) return;
           const isOpen = body.classList.toggle('open');
           accTrigger.setAttribute('aria-expanded', String(isOpen));
-          setElText('accordionStateText', isOpen ? 'Hide Details -' : 'Show Details +');
+          setElText('accordionStateText', isOpen ? 'Hide \u2212' : 'Show +');
           if (isOpen && state.map) {
             setTimeout(() => state.map.invalidateSize(), 60);
           }

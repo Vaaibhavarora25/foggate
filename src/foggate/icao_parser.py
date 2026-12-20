@@ -945,8 +945,9 @@ def evaluate_rail_connection(
             f"{patchy_update_buffer_min}m uncertainty buffer ({alert_confidence})."
         )
         headline = f"Likely to miss your connection at {transfer_name}."
-        delay_note = "" if delay_source == "reported" and fog_delay_min == 0 else f" (~{estimated_delay_min}m delay)"
-        advice = f"{speed_reason}{delay_note}. Next trains from {transfer_name}: {backup_str}."
+        delay_note = "" if delay_source == "reported" and fog_delay_min == 0 else f", ~{estimated_delay_min}m delay"
+        clean_reason = speed_reason.replace(" (", " ").replace(")", "") if delay_note else speed_reason
+        advice = f"{clean_reason}{delay_note}. Next trains from {transfer_name}: {backup_str}."
     elif effective_margin_min < 15:
         connection_status = "AT_RISK"
         should_alert = True
