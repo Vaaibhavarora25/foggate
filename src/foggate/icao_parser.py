@@ -497,9 +497,13 @@ def evaluate_rail_connection(
 
     layover = max(15, min(240, int(scheduled_layover_min)))
     age = max(0, min(180, int(data_age_min)))
-    platform_transfer_min = int(orig_rail["platform_transfer_min"])
+    # Physical platform transfer happens at the junction station (dest_snap when two-leg is selected)
+    transfer_rail = dest_rail if (dest_rail and dest_icao != orig_icao) else orig_rail
+    transfer_code = str(transfer_rail["station_code"])
+    transfer_name = str(transfer_rail["station_name"])
+    platform_transfer_min = int(transfer_rail["platform_transfer_min"])
     # Buffer expands when station weather/position updates are stale/patchy
-    patchy_update_buffer_min = min(25, max(5, age // 3))
+    patchy_update_buffer_min = min(25, max(5, int(age // 3)))
     effective_margin_min = layover - estimated_delay_min - platform_transfer_min - patchy_update_buffer_min
 
     route_code = (
@@ -507,34 +511,35 @@ def evaluate_rail_connection(
         if dest_rail and dest_icao != orig_icao
         else orig_rail["station_code"]
     )
+    alert_decision_reason = (
+        f"{layover}m transfer - {estimated_delay_min}m fog delay - "
+        f"{platform_transfer_min}m {transfer_code} walk - "
+        f"{patchy_update_buffer_min}m update buffer = {effective_margin_min:+d}m margin"
+    )
 
     if effective_margin_min < 0:
         connection_status = "LIKELY_MISSED"
         should_alert = True
         headline = f"Connection at risk - Leg 1 delayed ~{estimated_delay_min} min."
-        advice = (
-            f"{route_code} ({_fmt_vis_short(effective_vis_m)} visibility): {speed_reason}, "
-            f"{platform_transfer_min}m {orig_rail['station_code']} platform walk, and "
-            f"{patchy_update_buffer_min}m stale-update buffer. Plan for: {orig_rail['next_services']}."
-        )
+        advice = f"{speed_reason}. Plan for: {transfer_rail['next_services']}."
     elif effective_margin_min < 15:
         connection_status = "AT_RISK"
         should_alert = True
         headline = f"Tight transfer - only {effective_margin_min} min margin left."
-        advice = (
-            f"{route_code} ({_fmt_vis_short(effective_vis_m)} visibility): {speed_reason}. "
-            f"After {platform_transfer_min}m platform walk and {patchy_update_buffer_min}m update buffer, "
-            f"consider a backup: {orig_rail['next_services']}."
-        )
+        advice = f"{speed_reason}. Consider backup: {transfer_rail['next_services']}."
     else:
         connection_status = "SAFE"
         should_alert = False
         headline = "Your train connection looks safe."
-        advice = (
-            f"{route_code} ({_fmt_vis_short(effective_vis_m)} visibility): {speed_reason}. "
-            f"{effective_margin_min} min left after {platform_transfer_min}m {orig_rail['station_code']} "
-            f"platform walk and {patchy_update_buffer_min}m update buffer."
-        )
+        advice = f"{route_code} ({_fmt_vis_short(effective_vis_m)}) · {speed_cap_kmh} km/h max expressed."
+
+    briefing_text = (
+        f"FogGate rail alert for {transfer_name} ({transfer_code}). "
+        f"{headline} {alert_decision_reason}. "
+        f"{orig_rail['station_name']} route par drishyata {_fmt_vis_short(effective_vis_m)} hai, "
+        f"max raftaar {speed_cap_kmh} kilometer prati ghanta. "
+        f"Kripya platform time check karke hi niklein."
+    )
 
     return {
         "mode": "rail",
@@ -544,7 +549,9 @@ def evaluate_rail_connection(
         "station_name": orig_rail["station_name"],
         "dest_station_code": dest_rail["station_code"] if dest_rail else "",
         "dest_station_name": dest_rail["station_name"] if dest_rail else "",
-        "platforms": orig_rail["platforms"],
+        "transfer_station_code": transfer_code,
+        "transfer_station_name": transfer_name,
+        "platforms": transfer_rail["platforms"],
         "effective_vis_m": effective_vis_m,
         "speed_cap_kmh": speed_cap_kmh,
         "estimated_delay_min": estimated_delay_min,
@@ -555,7 +562,9 @@ def evaluate_rail_connection(
         "effective_margin_min": effective_margin_min,
         "connection_status": connection_status,
         "should_alert": should_alert,
-        "next_service": orig_rail["next_services"],
+        "next_service": transfer_rail["next_services"],
+        "alert_decision_reason": alert_decision_reason,
+        "briefing_text": briefing_text,
         "headline": headline,
         "advice": advice,
     }

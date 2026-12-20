@@ -200,22 +200,30 @@ def test_evaluate_route_verdict_corridors() -> None:
 def test_evaluate_rail_connection_fog_mode() -> None:
     del_clear = _make_snap("VIDP", 2200, "NORMAL")
     lko_clear = _make_snap("VILK", 1800, "NORMAL")
+    jp_clear = _make_snap("VIJP", 2000, "NORMAL")
     del_fog = _make_snap("VIDP", 50, "CAT_IIIB")
     lko_haze = _make_snap("VILK", 400, "CAT_II")
 
+    # NDLS -> LKO uses junction LKO (12m platform walk)
     safe = evaluate_rail_connection(del_clear, lko_clear, scheduled_layover_min=45, data_age_min=15)
     assert safe["connection_status"] == "SAFE"
     assert safe["should_alert"] is False
     assert safe["speed_cap_kmh"] == 110
-    assert safe["platform_transfer_min"] == 18
+    assert safe["transfer_station_code"] == "LKO"
+    assert safe["platform_transfer_min"] == 12
+    assert "LKO walk" in safe["alert_decision_reason"]
+    assert "max raftaar" in safe["briefing_text"]
 
-    missed = evaluate_rail_connection(del_fog, lko_clear, scheduled_layover_min=45, data_age_min=30)
-    assert missed["connection_status"] == "LIKELY_MISSED"
-    assert missed["should_alert"] is True
-    assert missed["estimated_delay_min"] == 110
-    assert missed["patchy_update_buffer_min"] == 10
+    # JP -> NDLS uses junction NDLS (18m platform walk)
+    jp_ndls = evaluate_rail_connection(jp_clear, del_fog, scheduled_layover_min=45, data_age_min=30)
+    assert jp_ndls["connection_status"] == "LIKELY_MISSED"
+    assert jp_ndls["should_alert"] is True
+    assert jp_ndls["transfer_station_code"] == "NDLS"
+    assert jp_ndls["platform_transfer_min"] == 18
+    assert jp_ndls["estimated_delay_min"] == 110
+    assert jp_ndls["patchy_update_buffer_min"] == 10
 
-    tight = evaluate_rail_connection(del_clear, lko_haze, scheduled_layover_min=75, data_age_min=15)
+    tight = evaluate_rail_connection(del_clear, lko_haze, scheduled_layover_min=70, data_age_min=15)
     assert tight["connection_status"] == "AT_RISK"
     assert tight["should_alert"] is True
     assert tight["speed_cap_kmh"] == 75
