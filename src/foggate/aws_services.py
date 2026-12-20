@@ -11,6 +11,8 @@ import urllib.request
 import uuid
 from typing import Any
 
+from foggate.icao_parser import ICAO_TO_RAIL_CODE, RAIL_HUBS
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -42,15 +44,20 @@ def deliver_live_push(payload: dict[str, Any], timeout_s: float = 4.0) -> dict[s
     replay_tag = "[REPLAY] " if payload.get("is_replay") else ""
 
     if travel_mode.startswith("train"):
-        rail_map = {"VIDP": "NDLS", "VICG": "CDG", "VIAR": "ASR", "VILK": "LKO", "VIJP": "JP", "VISR": "JAT"}
-        r_orig = rail_map.get(orig, orig)
-        r_dest = rail_map.get(dest, dest)
-        route = f"{r_orig}->{r_dest}" if dest and dest != orig else r_orig
+        r_orig = ICAO_TO_RAIL_CODE.get(orig, orig)
+        r_dest = ICAO_TO_RAIL_CODE.get(dest, dest) if dest else ""
+        route = f"{r_orig}->{r_dest}" if r_dest and r_dest != r_orig else r_orig
         speed_cap = 110 if rvr >= 800 else (75 if rvr >= 200 else 50)
         title = f"{replay_tag}FogGate Rail Alert: {flight} ({route})"
+        transfer_code = r_dest if (r_dest and r_dest != r_orig) else r_orig
+        backup_note = ""
+        if rvr < 800:
+            backups = (RAIL_HUBS.get(transfer_code) or {}).get("backup_services") or []
+            if backups:
+                backup_note = f" Backup at {transfer_code}: {backups[0]}."
         body = (
             f"{replay_tag}Visibility along {route} dropped to {rvr} m (fog speed cap {speed_cap} km/h). "
-            f"Check {flight} transfer margin and platform time before leaving."
+            f"Check {flight} transfer margin and platform time before leaving.{backup_note}"
         )
         tags = "train,fog"
     else:

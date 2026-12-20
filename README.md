@@ -27,10 +27,32 @@ Every December and January across North India (`DEL`, `IXC`, `ATQ`, `LKO`, `JAI`
 
 ## AWS architecture (`infra/template.yaml`)
 
-- **EventBridge (`foggate-15m-ingest`):** Runs every 15 minutes and fans out all 6 hubs onto **SQS (`foggate-ingest-queue` + 7-day DLQ)**.
+```mermaid
+flowchart LR
+  EB["EventBridge (rate 15m)"] --> SCH["Lambda: ingest-scheduler"]
+  SCH --> IQ["SQS: ingest-queue (+7d DLQ)"]
+  IQ --> W["Lambda: ingest-worker"]
+  W --> EXT["aviationweather.gov + Open-Meteo + OpenSky"]
+  W --> DDB["DynamoDB (foggate-state)\nstate_epoch + TransactWriteItems"]
+  W -->|"CAT shift / replay"| SFN["Step Functions\ntransition-pipeline (retries)"]
+  SFN --> B["Lambda: sfn-briefing"]
+  B --> POLLY["Amazon Polly (Aditi EN/HI)"]
+  POLLY --> S3["S3 (AES256, private, 7d TTL)"]
+  SFN --> D["Lambda: sfn-dispatch"]
+  D --> AQ["SQS: alert-queue (+7d DLQ)"]
+  AQ --> AC["Lambda: alert-consumer"]
+  AC --> NTFY["ntfy.sh live phone push"]
+  U["Browser"] --> APIGW["API Gateway HTTP API v2"]
+  APIGW --> API["Lambda: api"]
+  API --> DDB
+  CW["CloudWatch DLQ Alarms"] -.-> IQ
+  CW -.-> AQ
+```
+
+- **EventBridge (`foggate-15m-ingest`):** Runs every 15 minutes and fans out all 6 hubs onto **SQS (`foggate-ingest-queue` + 7-day DLQ)** monitored by a **CloudWatch Alarm (`FogGateIngestDLQAlarm`)**.
 - **6 Python 3.12 Lambdas:** API router, scheduler, ingest worker, Step Functions briefing & dispatch steps, and alert consumer (`ReportBatchItemFailures`).
-- **DynamoDB (`foggate-state`):** Single table holding `LATEST` hub state and `TS#` history deltas (7-day TTL). Uses conditional `state_epoch` checks (`ConditionExpression`) to prevent duplicate transition triggers and `TransactWriteItems` (`WATCH#{id}` + `IDEMP#{key}`) for HTTP `409` idempotent watch creation.
-- **Step Functions (`foggate-transition-pipeline`):** Runs only on fog category transitions or replay, with retries around **Amazon Polly (`Aditi`)** SSML generation -> **S3** (7-day lifecycle expiry, presigned URLs) -> **SQS (`foggate-alert-queue` + DLQ)**.
+- **DynamoDB (`foggate-state`):** Single table holding `LATEST` hub state and `TS#` history deltas (7-day TTL) with paginated scans. Uses conditional `state_epoch` checks (`ConditionExpression`) to prevent duplicate transition triggers and `TransactWriteItems` (`WATCH#{id}` + `IDEMP#{key}`) for HTTP `409` idempotent watch creation.
+- **Step Functions (`foggate-transition-pipeline`):** Runs only on fog category transitions or replay, scoped with least-privilege IAM ARNs and retries around **Amazon Polly (`Aditi`)** SSML generation -> private encrypted **S3** (`AES256`, `PublicAccessBlockConfiguration`, 7-day lifecycle expiry, presigned URLs) -> **SQS (`foggate-alert-queue` + DLQ + `FogGateAlertDLQAlarm`)**.
 - **API Gateway HTTP API v2:** Serves the web app and JSON routes.
 
 ## Project layout
@@ -44,11 +66,11 @@ Every December and January across North India (`DEL`, `IXC`, `ATQ`, `LKO`, `JAI`
 - `api/index.py` & `vercel.json` - Live Vercel Python serverless wrapper sharing the exact same handler
 - `infra/template.yaml` & `scripts/deploy_aws.py` - CloudFormation stack and Lambda packager for `ap-southeast-2`
 - `eval/transition_race_bench.py` - 50-thread concurrency benchmark
-- `tests/` - 25 unit and handler tests (`pytest`)
+- **`tests/`** - 27 unit and handler tests (`pytest`)
 
 ## Verification results
 
-- **`pytest -v`:** 25 passed in `0.29 s` (METAR/TAF boundaries, sub-zero temps, jet vs regional divergence, flight corridors, 10 rail hubs, `NDLS -> CNB` watch idempotency & replay dispatch, mocked `ntfy.sh` pushes, and concurrency race endpoint).
+- **`pytest -v`:** 27 passed (METAR/TAF boundaries, sub-zero temps, jet vs regional divergence, flight corridors, 10 rail hubs, `NDLS -> CNB` watch idempotency & replay dispatch, destination-side `CNB -> NDLS` origin preservation, `VICG -> UMB` live push formatting with backup service note, rail alert policy metadata, paginated DynamoDB scans, and concurrency race endpoint).
 - **50-thread race benchmark (`eval/transition_race_bench.py` / `POST /api/bench/race`):** `1` transition lock winner (`49` fenced), `1` watch idempotency winner (`49` duplicates blocked), `passed: true`.
 - **Live Vercel verification (`https://foggate.vercel.app`):** `GET /` (`200`), `GET /api/health` (`200`), `GET /api/airports` (`6` live hubs), `GET /api/rail/hubs` (`10` live junctions), and `POST /api/rail/connection` (`200`).
 - **Live AWS `ap-southeast-2` verification (Dec 17):** `GET /api/health` (`store_backend: "dynamodb"`), `POST /api/ingest` (`6.85 s`, all 6 live hubs), duplicate `POST /api/watches` (`201` -> `409`), and `POST /api/replay` (`Step Functions SUCCEEDED`, Polly `Aditi` S3 MP3 `167,123` bytes `audio/mpeg`, watch marked `ALERTED`).
@@ -73,6 +95,10 @@ set AWS_PROFILE=aws-project
 set AWS_REGION=ap-southeast-2
 python scripts/deploy_aws.py
 ```
+
+## AI tools used
+
+Built with Antigravity and the AWS Agent Toolkit (`aws/agent-toolkit-for-aws`) for architecture guidance, CloudFormation hygiene, and testing.
 
 ## License
 

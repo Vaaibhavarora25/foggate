@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  FogGate: Event-driven North India CAT-III airport fog decision engine using
-  EventBridge, SQS + DLQs, DynamoDB single-table delta & fenced transitions,
+  FogGate: Event-driven North India winter fog decision engine for 6 airports
+  and 10 major Indian Railway junctions using EventBridge, SQS + DLQs,
+  CloudWatch DLQ alarms, DynamoDB single-table delta & fenced transitions,
   Step Functions briefing workflow, Amazon Polly Aditi SSML -> S3, and HTTP API v2.
 
 Parameters:
@@ -33,6 +34,15 @@ Resources:
   FogGateBucket:
     Type: AWS::S3::Bucket
     Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
       CorsConfiguration:
         CorsRules:
           - AllowedMethods: [GET, HEAD]
@@ -122,7 +132,9 @@ Resources:
                 Action:
                   - states:StartExecution
                   - states:DescribeExecution
-                Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:*'
+                Resource:
+                  - !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${AWS::StackName}-transition-pipeline'
+                  - !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:${AWS::StackName}-transition-pipeline:*'
 
   FogGateSfnRole:
     Type: AWS::IAM::Role
@@ -302,6 +314,40 @@ Resources:
       BatchSize: 5
       FunctionResponseTypes:
         - ReportBatchItemFailures
+
+  FogGateIngestDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-ingest-dlq-nonempty'
+      AlarmDescription: Alerts if failed station ingest messages land in FogGateIngestDLQ.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt FogGateIngestDLQ.QueueName
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  FogGateAlertDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-alert-dlq-nonempty'
+      AlarmDescription: Alerts if failed passenger alert deliveries land in FogGateAlertDLQ.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt FogGateAlertDLQ.QueueName
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
 
   FogGateApiFunction:
     Type: AWS::Lambda::Function

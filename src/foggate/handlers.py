@@ -580,7 +580,8 @@ def handle_sfn_dispatch(
     for w in watches:
         payload = {
             "watch_id": w["watch_id"],
-            "icao": icao,
+            "icao": w.get("icao") or icao,
+            "triggered_by": icao,
             "dest_icao": w.get("dest_icao", ""),
             "travel_mode": w.get("travel_mode", "flights"),
             "flight_number": w["flight_number"],

@@ -381,11 +381,19 @@ class DynamoDBFogStore:
         return data
 
     def list_airports(self) -> list[dict[str, Any]]:
-        resp = self._table.scan(
-            FilterExpression="begins_with(pk, :p) AND sk = :l",
-            ExpressionAttributeValues={":p": "AIRPORT#", ":l": "LATEST"},
-        )
-        items = [_from_dynamo(x) for x in resp.get("Items", [])]
+        raw_items: list[dict[str, Any]] = []
+        scan_kwargs: dict[str, Any] = {
+            "FilterExpression": "begins_with(pk, :p) AND sk = :l",
+            "ExpressionAttributeValues": {":p": "AIRPORT#", ":l": "LATEST"},
+        }
+        while True:
+            resp = self._table.scan(**scan_kwargs)
+            raw_items.extend(resp.get("Items", []))
+            last_key = resp.get("LastEvaluatedKey")
+            if not last_key:
+                break
+            scan_kwargs["ExclusiveStartKey"] = last_key
+        items = [_from_dynamo(x) for x in raw_items]
         for x in items:
             x.pop("pk", None)
             x.pop("sk", None)
@@ -458,11 +466,19 @@ class DynamoDBFogStore:
             raise
 
     def list_watches(self, icao: str | None = None) -> list[dict[str, Any]]:
-        resp = self._table.scan(
-            FilterExpression="begins_with(pk, :p) AND sk = :m",
-            ExpressionAttributeValues={":p": "WATCH#", ":m": "META"},
-        )
-        items = [_from_dynamo(x) for x in resp.get("Items", [])]
+        raw_items: list[dict[str, Any]] = []
+        scan_kwargs: dict[str, Any] = {
+            "FilterExpression": "begins_with(pk, :p) AND sk = :m",
+            "ExpressionAttributeValues": {":p": "WATCH#", ":m": "META"},
+        }
+        while True:
+            resp = self._table.scan(**scan_kwargs)
+            raw_items.extend(resp.get("Items", []))
+            last_key = resp.get("LastEvaluatedKey")
+            if not last_key:
+                break
+            scan_kwargs["ExclusiveStartKey"] = last_key
+        items = [_from_dynamo(x) for x in raw_items]
         for x in items:
             x.pop("pk", None)
             x.pop("sk", None)

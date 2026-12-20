@@ -3319,20 +3319,48 @@
     }
 
     function renderTechnicalDetails(d) {
+      const isTrainMode = state.travelMode === 'trains';
       const tafList = document.getElementById('taf-list');
       if (tafList) {
         tafList.innerHTML = '';
-        (d.taf_windows || []).forEach((w) => {
-          const row = document.createElement('div');
-          row.className = 'taf-row';
-          row.innerHTML =
-            '<span>' + w.kind + ' (' + w.window_utc + ')</span>' +
-            '<strong>' + formatVisHuman(w.vis_m) + ' | ' + formatCat(w.cat_category) + '</strong>';
-          tafList.appendChild(row);
-        });
+        const tafWindows = Array.isArray(d.taf_windows) ? d.taf_windows : [];
+        if (isTrainMode && tafWindows.length === 0) {
+          const meta = RAIL_HUB_META[d.station_code] || RAIL_HUB_META.NDLS;
+          const destSnap = getActiveRailDest();
+          const visM = destSnap ? Math.min(Number(d.effective_rvr_m || 0), Number(destSnap.effective_rvr_m || 0)) : Number(d.effective_rvr_m || 0);
+          const rv = computeRailVerdictLocal(d, destSnap, visM);
+          const transferMeta = RAIL_HUB_META[rv.transferCode] || meta;
+          const policyAction = rv.status === 'LIKELY_MISSED' ? 'REBOOK_NOW' : (rv.status === 'AT_RISK' ? 'WARN_EARLY' : 'HOLD_SILENT');
+          const feedTag = Number(state.railDataAgeMin || 5) >= 60 ? 'Patchy (75m)' : 'Live (5m)';
+          [
+            ['Weather Source', d.data_source || 'METAR + Open-Meteo'],
+            ['Platform Transfer Model', transferMeta.code + ' \u00B7 ' + transferMeta.platforms + ' PF \u00B7 ' + transferMeta.transferMin + 'm walk'],
+            ['Alert Decision Policy', policyAction + ' \u00B7 ' + feedTag]
+          ].forEach(([label, val]) => {
+            const row = document.createElement('div');
+            row.className = 'taf-row';
+            row.innerHTML = '<span>' + label + '</span><strong>' + val + '</strong>';
+            tafList.appendChild(row);
+          });
+        } else {
+          tafWindows.forEach((w) => {
+            const row = document.createElement('div');
+            row.className = 'taf-row';
+            row.innerHTML =
+              '<span>' + w.kind + ' (' + w.window_utc + ')</span>' +
+              '<strong>' + formatVisHuman(w.vis_m) + ' | ' + formatCat(w.cat_category) + '</strong>';
+            tafList.appendChild(row);
+          });
+        }
       }
 
-      setElText('rawBulletins', 'METAR: ' + (d.raw_metar || '--') + '\nTAF:   ' + (d.raw_taf || '--'));
+      if (isTrainMode && !d.raw_taf) {
+        const meta = RAIL_HUB_META[d.station_code] || RAIL_HUB_META.NDLS;
+        const backups = (Array.isArray(d.backup_services) && d.backup_services.length > 0) ? d.backup_services : meta.backups;
+        setElText('rawBulletins', 'STATION FEED: ' + (d.raw_metar || '--') + '\nBACKUP OPTIONS: ' + backups.join(' | '));
+      } else {
+        setElText('rawBulletins', 'METAR: ' + (d.raw_metar || '--') + '\nTAF:   ' + (d.raw_taf || '--'));
+      }
 
       const os = d.opensky || { status: 'offline', total_aircraft: 0, sample_aircraft: [] };
       setElText('openskyHeading', (os.total_aircraft || 0) + ' planes tracked nearby');

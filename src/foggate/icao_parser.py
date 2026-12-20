@@ -737,21 +737,43 @@ def evaluate_rail_connection(
     )
 
     backup_str = " · ".join(backup_services[:2]) if backup_services else str(transfer_rail["next_services"])
+    if age >= 60:
+        alert_confidence = "LOW (STALE FEED)"
+    elif age >= 20:
+        alert_confidence = "MEDIUM"
+    else:
+        alert_confidence = "HIGH (LIVE FEED)"
+
     if effective_margin_min < 0:
         connection_status = "LIKELY_MISSED"
         should_alert = True
+        alert_action = "REBOOK_NOW"
+        alert_policy_summary = (
+            f"Fire alert ({alert_action}): margin {effective_margin_min:+d}m after "
+            f"{patchy_update_buffer_min}m uncertainty buffer ({alert_confidence})."
+        )
         headline = f"Connection at risk - Leg 1 delayed ~{estimated_delay_min} min."
         advice = f"{speed_reason}. Next at {transfer_code} ({platforms} PF · {platform_transfer_min}m walk): {backup_str}."
     elif effective_margin_min < 15:
         connection_status = "AT_RISK"
         should_alert = True
+        alert_action = "WARN_EARLY"
+        alert_policy_summary = (
+            f"Fire warning ({alert_action}): tight {effective_margin_min:+d}m margin under "
+            f"{patchy_update_buffer_min}m uncertainty buffer ({alert_confidence})."
+        )
         headline = f"Tight transfer - only {effective_margin_min} min margin left."
         advice = f"{speed_reason}. Backups at {transfer_code} ({platforms} PF · {platform_transfer_min}m walk): {backup_str}."
     else:
         connection_status = "SAFE"
         should_alert = False
+        alert_action = "HOLD_SILENT"
+        alert_policy_summary = (
+            f"Stay silent ({alert_action}): {effective_margin_min:+d}m margin clears "
+            f"15m threshold ({alert_confidence})."
+        )
         headline = "Your train connection looks safe."
-        advice = f"{route_code} ({_fmt_vis_short(effective_vis_m)}) · {speed_cap_kmh} km/h max expressed."
+        advice = f"{route_code} ({_fmt_vis_short(effective_vis_m)}) · {speed_cap_kmh} km/h max express speed."
 
     briefing_text = (
         f"FogGate rail alert for {transfer_name} ({transfer_code}). "
@@ -782,6 +804,9 @@ def evaluate_rail_connection(
         "effective_margin_min": effective_margin_min,
         "connection_status": connection_status,
         "should_alert": should_alert,
+        "alert_action": alert_action,
+        "alert_confidence": alert_confidence,
+        "alert_policy_summary": alert_policy_summary,
         "next_service": transfer_rail["next_services"],
         "backup_services": backup_services,
         "data_source": str(origin_snap.get("data_source") or "aviationweather.gov"),
