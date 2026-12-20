@@ -1582,6 +1582,139 @@
       color: var(--text-secondary);
     }
 
+    /* Progressive-Disclosure Connection Check Sub-Panel */
+    .flight-conn-toggle-row {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background: rgba(9, 18, 34, 0.48);
+      border: 1px dashed rgba(148, 163, 184, 0.28);
+      border-radius: 11px;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      font-weight: 500;
+    }
+
+    .flight-conn-toggle-row.visible {
+      display: flex;
+    }
+
+    .flight-conn-toggle-btn {
+      appearance: none;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      background: rgba(56, 189, 248, 0.12);
+      color: #bae6fd;
+      font-family: var(--font-sans);
+      font-size: 0.77rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .flight-conn-toggle-btn:hover {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: var(--text-bright);
+    }
+
+    .connection-panel {
+      display: none;
+      margin-top: 2px;
+      padding: 14px 16px;
+      background: rgba(9, 18, 34, 0.58);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+    }
+
+    .connection-panel.visible {
+      display: block;
+    }
+
+    .conn-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 11px;
+    }
+
+    .conn-panel-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-bright);
+      letter-spacing: -0.01em;
+    }
+
+    .conn-hide-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .conn-hide-btn:hover {
+      color: var(--text-bright);
+    }
+
+    .conn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .conn-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .conn-label {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .conn-field .dest-select {
+      width: 100%;
+      height: 36px;
+      font-size: 0.82rem;
+    }
+
+    .conn-field .plane-pills {
+      width: 100%;
+      height: 36px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .conn-field .plane-pill {
+      justify-content: center;
+      height: 28px;
+      font-size: 0.79rem;
+    }
+
+    .conn-helper-note {
+      margin-top: 10px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
     @media (max-width: 880px) {
       .top-nav { flex-wrap: wrap; }
       .city-pills { flex-wrap: wrap; }
@@ -1593,6 +1726,18 @@
 
     @media (max-width: 780px) {
       .hero-sky-telemetry { display: none; }
+    }
+
+    @media (max-width: 720px) {
+      .container { padding: 0 14px; }
+      .below-hero-controls { padding: 14px; }
+      .window-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .window-card { min-width: 0; padding: 10px 11px; }
+      .window-card-body { flex-wrap: wrap; gap: 4px; }
+      .window-card-vis { font-size: 0.9rem; white-space: nowrap; }
+      .card-header-row { flex-wrap: wrap; gap: 8px; }
+      .conn-grid { grid-template-columns: 1fr; }
+      .flight-conn-toggle-row { flex-direction: column; align-items: flex-start; }
     }
   </style>
 </head>
@@ -1668,7 +1813,7 @@
               <div class="hero-sky-gauge-fill" id="hero-sky-bar-fill"></div>
               <div class="hero-sky-gauge-min" id="hero-sky-bar-min"></div>
             </div>
-            <div class="hero-sky-gauge-label" id="hero-sky-gauge-label">vs 800 m fog threshold</div>
+            <div class="hero-sky-gauge-label" id="hero-sky-gauge-label">Needs 50 m to take off</div>
           </div>
 
           <section class="hero-calm-body">
@@ -2122,13 +2267,13 @@
 
           <div class="controls-right-group">
             <select id="dest-select" class="dest-select" aria-label="Destination airport">
-              <option value="">Add destination...</option>
-              <option value="VIDP">To: Delhi (DEL)</option>
-              <option value="VICG">To: Chandigarh (IXC)</option>
-              <option value="VIAR">To: Amritsar (ATQ)</option>
-              <option value="VILK">To: Lucknow (LKO)</option>
-              <option value="VIJP">To: Jaipur (JAI)</option>
-              <option value="VISR">To: Srinagar (SXR)</option>
+              <option value="">Flying to...</option>
+              <option value="VIDP">Delhi (DEL)</option>
+              <option value="VICG">Chandigarh (IXC)</option>
+              <option value="VIAR">Amritsar (ATQ)</option>
+              <option value="VILK">Lucknow (LKO)</option>
+              <option value="VIJP">Jaipur (JAI)</option>
+              <option value="VISR">Srinagar (SXR)</option>
             </select>
 
             <button type="button" class="swap-btn" id="btn-swap-route" style="display:none;">Swap</button>
@@ -2137,36 +2282,6 @@
               <button type="button" class="plane-pill active" id="plane-jet"><span id="tierJet">Regular Flight</span></button>
               <button type="button" class="plane-pill" id="plane-regional"><span id="tierRegional">Small Plane</span></button>
             </div>
-
-            <select id="flight-layover-select" class="dest-select" aria-label="Connecting flight layover" style="display:none;">
-              <option value="0" selected>Direct</option>
-              <option value="60">Layover: 60m</option>
-              <option value="90">Layover: 90m</option>
-              <option value="120">Layover: 120m</option>
-              <option value="180">Layover: 180m</option>
-            </select>
-
-            <select id="rail-layover-select" class="dest-select" aria-label="Train transfer time" style="display:none;">
-              <option value="30">Transfer: 30m</option>
-              <option value="45" selected>Transfer: 45m</option>
-              <option value="60">Transfer: 60m</option>
-              <option value="90">Transfer: 90m</option>
-              <option value="120">Transfer: 120m</option>
-            </select>
-
-            <select id="leg1-delay-select" class="dest-select" aria-label="Reported Leg 1 delay" style="display:none;">
-              <option value="0" selected>Leg 1: Auto</option>
-              <option value="20">Leg 1: +20m</option>
-              <option value="30">Leg 1: +30m</option>
-              <option value="45">Leg 1: +45m</option>
-              <option value="60">Leg 1: +60m</option>
-              <option value="90">Leg 1: +90m</option>
-            </select>
-
-            <div class="plane-pills" id="rail-freshness-group" style="display:none;" aria-label="Update freshness">
-              <button type="button" class="plane-pill active" id="rail-fresh-live">Live (5m)</button>
-              <button type="button" class="plane-pill" id="rail-fresh-patchy">Patchy (75m)</button>
-            </div>
           </div>
         </div>
 
@@ -2174,6 +2289,57 @@
 
         <!-- 4 Horizontal Clickable Departure Window Cards -->
         <div class="window-cards-grid" id="windowCards" role="radiogroup" aria-label="Departure time window"></div>
+
+        <!-- Progressive-Disclosure Toggle Row (Flights mode, shown only when a destination is picked) -->
+        <div class="flight-conn-toggle-row" id="flight-conn-toggle-row">
+          <span id="flight-conn-prompt">Have a connecting flight? Check if fog puts your layover at risk.</span>
+          <button type="button" class="flight-conn-toggle-btn" id="btn-toggle-flight-conn">Check layover +</button>
+        </div>
+
+        <!-- Dedicated Labeled Connection Check Panel (Flights layover or Trains transfer) -->
+        <div class="connection-panel" id="connection-panel">
+          <div class="conn-panel-head">
+            <span class="conn-panel-title" id="conn-panel-title">Connection check</span>
+            <button type="button" class="conn-hide-btn" id="btn-hide-flight-conn" style="display:none;">Hide layover &minus;</button>
+          </div>
+          <div class="conn-grid">
+            <div class="conn-field">
+              <label class="conn-label" id="lbl-conn-gap" for="rail-layover-select">Connection time</label>
+              <select id="flight-layover-select" class="dest-select" aria-label="Layover time" style="display:none;">
+                <option value="60">60 mins</option>
+                <option value="90" selected>90 mins</option>
+                <option value="120">2 hours</option>
+                <option value="180">3 hours</option>
+              </select>
+              <select id="rail-layover-select" class="dest-select" aria-label="Connection time" style="display:none;">
+                <option value="30">30 mins</option>
+                <option value="45" selected>45 mins</option>
+                <option value="60">60 mins</option>
+                <option value="90">90 mins</option>
+                <option value="120">2 hours</option>
+              </select>
+            </div>
+            <div class="conn-field">
+              <label class="conn-label" id="lbl-conn-delay" for="leg1-delay-select">First train delay</label>
+              <select id="leg1-delay-select" class="dest-select" aria-label="First train or flight delay">
+                <option value="0" selected>Auto (from fog)</option>
+                <option value="20">+20 mins late</option>
+                <option value="30">+30 mins late</option>
+                <option value="45">+45 mins late</option>
+                <option value="60">+60 mins late</option>
+                <option value="90">+90 mins late</option>
+              </select>
+            </div>
+            <div class="conn-field">
+              <label class="conn-label" id="lbl-conn-fresh">Tracking updates</label>
+              <div class="plane-pills" id="rail-freshness-group" aria-label="Tracking update freshness">
+                <button type="button" class="plane-pill active" id="rail-fresh-live" title="Recent live status update (5 min safety buffer)">Live</button>
+                <button type="button" class="plane-pill" id="rail-fresh-patchy" title="No update for over an hour (adds 25 min safety buffer)">Stale (1h+)</button>
+              </div>
+            </div>
+          </div>
+          <div class="conn-helper-note" id="conn-helper-note"></div>
+        </div>
 
         <div class="voice-drawer" id="voice-drawer">
           <div id="voiceDrawer">
@@ -2397,6 +2563,7 @@
       currentRailCode: 'NDLS',
       destRailCode: 'CNB',
       travelMode: 'flights', // 'flights' | 'trains'
+      flightConnOpen: false,
       flightLayoverMin: 0,
       railLayoverMin: 45,
       reportedDelayMin: 0,
@@ -2523,25 +2690,36 @@
     function formatPolicyPillHtml(alertAction) {
       const act = String(alertAction || 'HOLD_SILENT').toUpperCase();
       if (act === 'REBOOK_NOW') {
-        return '<span class="policy-pill rebook">REBOOK NOW</span>';
+        return '<span class="policy-pill rebook">Book backup now</span>';
       }
       if (act === 'WARN_EARLY') {
-        return '<span class="policy-pill warn">WARN EARLY</span>';
+        return '<span class="policy-pill warn">Heads-up alert</span>';
       }
-      return '<span class="policy-pill">HOLD SILENT</span>';
+      return '<span class="policy-pill">No alert needed</span>';
+    }
+
+    function formatPolicyLabel(alertAction) {
+      const act = String(alertAction || 'HOLD_SILENT').toUpperCase();
+      if (act === 'REBOOK_NOW') return 'Book backup now';
+      if (act === 'WARN_EARLY') return 'Heads-up alert';
+      return 'No alert needed';
     }
 
     function formatRailBreakdownHtml(layover, delayMin, walkMin, stationCode, bufMin, margin, alertAction, delaySource, unitLabel) {
-      const u = unitLabel || 'transfer';
+      const u = unitLabel || 'gap';
       const parts = [Number(layover) + 'm ' + u];
       if (Number(delayMin) > 0) {
-        const dTag = delaySource === 'reported' ? 'late' : 'fog';
-        parts.push('~' + Number(delayMin) + 'm ' + dTag);
+        const dTag = delaySource === 'reported' ? 'delay' : 'fog delay';
+        parts.push(Number(delayMin) + 'm ' + dTag);
       }
       parts.push(Number(walkMin) + 'm ' + stationCode + ' walk');
-      parts.push(Number(bufMin) + 'm ' + (Number(bufMin) >= 20 ? 'patchy' : 'buf'));
+      if (Number(bufMin) >= 20) {
+        parts.push(Number(bufMin) + 'm stale buffer');
+      } else if (Number(delayMin) > 0 || Number(margin) < 15) {
+        parts.push(Number(bufMin) + 'm live buffer');
+      }
       const m = Number(margin);
-      const outcome = m >= 0 ? ('+' + m + 'm left') : (Math.abs(m) + 'm short');
+      const outcome = m >= 0 ? ('+' + m + 'm spare') : (Math.abs(m) + 'm short');
       const derivedAction = alertAction || (m < 0 ? 'REBOOK_NOW' : (m < 15 ? 'WARN_EARLY' : 'HOLD_SILENT'));
       return '<span>' + parts.join(' \u00B7 ') + ' \u00B7 <strong>' + outcome + '</strong></span>' + formatPolicyPillHtml(derivedAction);
     }
@@ -2562,14 +2740,14 @@
         ? 'Normal express speed'
         : (visM >= 200 ? 'Fog caution speed (75 km/h)' : 'Dense fog speed cap (50 km/h) + signal holds');
       if (delaySource === 'reported' && fogDelayMin === 0) {
-        speedReason = 'Leg 1 running ' + reportedMin + 'm late';
+        speedReason = 'First train running ' + reportedMin + ' mins late';
       }
       const layover = Number(state.railLayoverMin || 45);
       const ageMin = Number(state.railDataAgeMin || 5);
       const staleBuf = Math.min(25, Math.max(5, Math.floor(ageMin / 3)));
       const margin = layover - delayMin - transferR.transferMin - staleBuf;
       const alertAction = margin < 0 ? 'REBOOK_NOW' : (margin < 15 ? 'WARN_EARLY' : 'HOLD_SILENT');
-      const mathHtml = formatRailBreakdownHtml(layover, delayMin, transferR.transferMin, transferR.code, staleBuf, margin, alertAction, delaySource, 'transfer');
+      const mathHtml = formatRailBreakdownHtml(layover, delayMin, transferR.transferMin, transferR.short, staleBuf, margin, alertAction, delaySource, 'gap');
       const kicker = destR
         ? (origR.name.toUpperCase() + ' -> ' + destR.name.toUpperCase())
         : (origR.name.toUpperCase() + ' (' + origR.code + ')');
@@ -2583,8 +2761,8 @@
           mathHtml: mathHtml,
           kicker: kicker,
           transferCode: transferR.code,
-          headline: 'Connection at risk - Leg 1 delayed ~' + delayMin + ' min.',
-          advice: speedReason + '. Next at ' + transferR.code + ' (' + transferR.platforms + ' PF \u00B7 ' + transferR.transferMin + 'm walk): ' + backups + '.',
+          headline: 'Likely to miss your connection at ' + transferR.name + '.',
+          advice: speedReason + ' (~' + delayMin + 'm delay). Next trains from ' + transferR.name + ': ' + backups + '.',
           pill: 'RAIL FOG HOLD'
         };
       }
@@ -2597,8 +2775,8 @@
           mathHtml: mathHtml,
           kicker: kicker,
           transferCode: transferR.code,
-          headline: 'Tight transfer - only ' + margin + ' min margin left.',
-          advice: speedReason + '. Backups at ' + transferR.code + ' (' + transferR.platforms + ' PF \u00B7 ' + transferR.transferMin + 'm walk): ' + backups + '.',
+          headline: 'Tight connection - only ' + margin + ' mins to spare.',
+          advice: speedReason + '. Backup trains from ' + transferR.name + ': ' + backups + '.',
           pill: 'TIGHT TRANSFER'
         };
       }
@@ -2610,8 +2788,8 @@
         mathHtml: mathHtml,
         kicker: kicker,
         transferCode: transferR.code,
-        headline: 'Your train connection looks safe.',
-        advice: routeCode + ' (' + formatVisHuman(visM) + ') \u00B7 ' + speedCap + ' km/h max express speed \u00B7 ' + transferR.code + ' (' + transferR.platforms + ' PF).',
+        headline: "You're good to make your connection.",
+        advice: routeCode + ' (' + formatVisHuman(visM) + ') \u00B7 ' + speedCap + ' km/h max express speed.',
         pill: 'CONNECTION SAFE'
       };
     }
@@ -2633,7 +2811,7 @@
       const walkMin = Number(destMeta.transferMin || 35);
       const margin = layover - delayMin - walkMin - staleBuf;
       const alertAction = margin < 0 ? 'REBOOK_NOW' : (margin < 15 ? 'WARN_EARLY' : 'HOLD_SILENT');
-      const mathHtml = formatRailBreakdownHtml(layover, delayMin, walkMin, destSnap.iata, staleBuf, margin, alertAction, delaySource, 'layover');
+      const mathHtml = formatRailBreakdownHtml(layover, delayMin, walkMin, destSnap.city, staleBuf, margin, alertAction, delaySource, 'layover');
       const backups = (destMeta.backups || []).join(' \u00B7 ');
       if (margin < 0) {
         return {
@@ -2643,8 +2821,8 @@
           mathClass: 'missed',
           mathHtml: mathHtml,
           margin: margin,
-          headline: 'Connection at risk - Leg 1 delayed ~' + delayMin + ' min.',
-          advice: delayReason + '. Backups at ' + destSnap.iata + ' (' + walkMin + 'm gate walk): ' + backups + '.',
+          headline: 'Likely to miss your connection at ' + destSnap.city + '.',
+          advice: delayReason + ' (~' + delayMin + 'm delay). Next flights from ' + destSnap.city + ': ' + backups + '.',
           pill: 'MISSED LAYOVER'
         };
       }
@@ -2656,8 +2834,8 @@
           mathClass: 'risk',
           mathHtml: mathHtml,
           margin: margin,
-          headline: 'Tight layover - only ' + margin + ' min margin left.',
-          advice: delayReason + '. Backups at ' + destSnap.iata + ' (' + walkMin + 'm gate walk): ' + backups + '.',
+          headline: 'Tight layover - only ' + margin + ' mins to spare.',
+          advice: delayReason + '. Backup flights from ' + destSnap.city + ': ' + backups + '.',
           pill: 'TIGHT LAYOVER'
         };
       }
@@ -2739,17 +2917,19 @@
         const apiRes = await resp.json();
         const strip = document.getElementById('rail-math-strip');
         if (strip && typeof apiRes.effective_margin_min === 'number') {
+          const tMeta = RAIL_HUB_META[apiRes.transfer_station_code] || null;
+          const tLabel = tMeta ? tMeta.short : apiRes.transfer_station_code;
           strip.style.display = 'flex';
           strip.innerHTML = formatRailBreakdownHtml(
             apiRes.scheduled_layover_min,
             apiRes.estimated_delay_min,
             apiRes.platform_transfer_min,
-            apiRes.transfer_station_code,
+            tLabel,
             apiRes.patchy_update_buffer_min,
             apiRes.effective_margin_min,
             apiRes.alert_action,
             apiRes.delay_source,
-            'transfer'
+            'gap'
           );
           strip.className = 'rail-math-strip' + (
             apiRes.connection_status === 'LIKELY_MISSED' ? ' missed' :
@@ -2777,13 +2957,15 @@
       visEl.textContent = formatVisHuman(numVis);
       if (isTrainMode) {
         const sc = numVis >= 800 ? 110 : (numVis >= 200 ? 75 : 50);
-        subEl.textContent = sc + ' km/h cap \u00B7 ' + tempText;
+        const speedWord = numVis >= 800 ? 'Normal speed' : (numVis >= 200 ? 'Fog speed' : 'Slow crawl');
+        subEl.textContent = speedWord + ' (' + sc + ' km/h) \u00B7 ' + tempText;
       } else {
+        const visWord = numVis < 200 ? 'Dense fog' : (numVis < 800 ? 'Light fog' : 'Clear visibility');
         const windWord = windKmh <= 6 ? 'Calm' : (windKmh + ' km/h');
-        subEl.textContent = formatCat(catCategory) + ' \u00B7 ' + tempText + ' \u00B7 ' + windWord;
+        subEl.textContent = visWord + ' \u00B7 ' + tempText + ' \u00B7 ' + windWord;
       }
 
-      const scaleMax = isTrainMode ? 1200 : 1200;
+      const scaleMax = 1200;
       const fillPct = Math.max(4, Math.min(100, (numVis / scaleMax) * 100));
       const minMark = isTrainMode ? 800 : Math.max(50, Math.min(800, Number(reqMin || 50)));
       const minPct = Math.max(4, Math.min(92, (minMark / scaleMax) * 100));
@@ -2797,8 +2979,8 @@
         fillEl.style.backgroundColor = '#38bdf8';
       }
       lblEl.textContent = isTrainMode
-        ? 'vs 800 m speed-cap line'
-        : ('vs ' + minMark + ' m runway min');
+        ? 'Slows down under 800 m'
+        : ('Needs ' + minMark + ' m' + (state.planeMode === 'regional' ? ' (Small Plane)' : ' to take off'));
     }
 
     let currentVisMeters = 2300;
@@ -3150,7 +3332,7 @@
         const lines = [
           'FogGate Train Check (' + rTag + '):',
           headline + ' (' + formatVisHuman(rMinVis) + ', max ' + speedCap + ' km/h)',
-          'Policy: ' + rv.alertAction + (state.reportedDelayMin > 0 ? (' (Leg 1 +' + state.reportedDelayMin + 'm late)') : ''),
+          'Status: ' + formatPolicyLabel(rv.alertAction) + (state.reportedDelayMin > 0 ? (' (First train +' + state.reportedDelayMin + ' mins late)') : ''),
           'Advice: ' + rv.advice,
           'Hindi: ' + oR.name + ' route par abhi drishyata ' + formatVisHuman(rMinVis) + ' hai (max raftaar ' + speedCap + ' km/h). Platform time aur train status check karke hi niklein.'
         ];
@@ -3168,9 +3350,9 @@
         'FogGate Flight Check (' + routeTag + '):',
         headline + ' (' + visSummary + ')'
       ];
-      if (dest && Number(state.flightLayoverMin || 0) > 0) {
+      if (dest && state.flightConnOpen && Number(state.flightLayoverMin || 0) > 0) {
         const fc = computeFlightConnectionLocal(d, dest, origVis, destVis, reqMin, destReqMin);
-        lines.push('Layover (' + state.flightLayoverMin + 'm at ' + dest.iata + '): ' + (fc.margin >= 0 ? ('+' + fc.margin + 'm buffer') : (Math.abs(fc.margin) + 'm short')) + ' · ' + fc.alertAction);
+        lines.push('Layover (' + state.flightLayoverMin + 'm at ' + dest.city + '): ' + (fc.margin >= 0 ? ('+' + fc.margin + 'm spare') : (Math.abs(fc.margin) + 'm short')) + ' · ' + formatPolicyLabel(fc.alertAction));
       }
       if (cab.shortText) lines.push(cab.shortText);
       const hindiLine = dest
@@ -3624,7 +3806,7 @@
           mathStrip.className = 'rail-math-strip' + (rv.mathClass ? (' ' + rv.mathClass) : '');
         }
         if (idx === 0) syncLiveRailFromBackend(d, dest);
-      } else if (dest && Number(state.flightLayoverMin || 0) > 0) {
+      } else if (dest && state.flightConnOpen && Number(state.flightLayoverMin || 0) > 0) {
         const fc = computeFlightConnectionLocal(d, dest, origVisM, destVisM, reqMin, destReqMin);
         setElText('heroHeadline', fc.headline);
         if (fc.tone && headlineWrap) headlineWrap.classList.add(fc.tone);
@@ -3639,7 +3821,7 @@
       } else {
         if (mathStrip) mathStrip.style.display = 'none';
       }
-      if (isTrainMode || (dest && Number(state.flightLayoverMin || 0) > 0)) {
+      if (isTrainMode || (dest && state.flightConnOpen && Number(state.flightLayoverMin || 0) > 0)) {
         // Already rendered above
       } else if (dest) {
         const origHold = origVisM < reqMin || origVisM <= 120;
@@ -4048,8 +4230,14 @@
         destSelectEl.addEventListener('change', () => {
           if (state.travelMode === 'trains') {
             state.destRailCode = destSelectEl.value || '';
+            if (!state.destRailCode) state.reportedDelayMin = 0;
           } else {
             state.destIcao = destSelectEl.value || '';
+            if (!state.destIcao) {
+              state.flightConnOpen = false;
+              state.flightLayoverMin = 0;
+              state.reportedDelayMin = 0;
+            }
           }
           renderHero();
         });
@@ -4089,33 +4277,116 @@
       const watchFlightInput = document.getElementById('watch-flight');
       const armBtn = document.getElementById('btn-arm-watch');
 
+      const flightConnToggleRow = document.getElementById('flight-conn-toggle-row');
+      const flightConnPrompt = document.getElementById('flight-conn-prompt');
+      const btnToggleFlightConn = document.getElementById('btn-toggle-flight-conn');
+      const btnHideFlightConn = document.getElementById('btn-hide-flight-conn');
+      const connectionPanel = document.getElementById('connection-panel');
+      const connPanelTitle = document.getElementById('conn-panel-title');
+      const lblConnGap = document.getElementById('lbl-conn-gap');
+      const lblConnDelay = document.getElementById('lbl-conn-delay');
+      const lblConnFresh = document.getElementById('lbl-conn-fresh');
+      const connHelperNote = document.getElementById('conn-helper-note');
+
       function syncLayoverControlsVisibility() {
         const tr = state.travelMode === 'trains';
-        const hasFlightDest = !tr && Boolean(getActiveDest());
-        const hasFlightLayover = hasFlightDest && Number(state.flightLayoverMin || 0) > 0;
-        if (flightLayoverSelect) {
-          flightLayoverSelect.style.display = hasFlightDest ? 'inline-block' : 'none';
-          flightLayoverSelect.value = String(Number(state.flightLayoverMin || 0));
+        const activeDest = tr ? getActiveRailDest() : getActiveDest();
+        const hasFlightDest = !tr && Boolean(activeDest);
+        const showFlightOpen = hasFlightDest && Boolean(state.flightConnOpen) && Number(state.flightLayoverMin || 0) > 0;
+        const showTrainPanel = tr && Boolean(activeDest);
+        const showPanel = showTrainPanel || showFlightOpen;
+
+        if (flightConnToggleRow) {
+          flightConnToggleRow.classList.toggle('visible', hasFlightDest && !showFlightOpen);
         }
-        if (railSelect) railSelect.style.display = tr ? 'inline-block' : 'none';
+        if (flightConnPrompt && hasFlightDest) {
+          flightConnPrompt.textContent = 'Have a connecting flight at ' + activeDest.city + '? Check if fog puts your layover at risk.';
+        }
+        if (connectionPanel) {
+          connectionPanel.classList.toggle('visible', showPanel);
+        }
+        if (btnHideFlightConn) {
+          btnHideFlightConn.style.display = showFlightOpen ? 'inline-block' : 'none';
+        }
+        if (connPanelTitle) {
+          if (showTrainPanel) {
+            const m = RAIL_HUB_META[activeDest.station_code] || RAIL_HUB_META.NDLS;
+            connPanelTitle.textContent = 'Connection check at ' + m.name;
+          } else if (showFlightOpen) {
+            connPanelTitle.textContent = 'Layover check at ' + activeDest.city;
+          }
+        }
+        if (lblConnGap) {
+          lblConnGap.textContent = tr ? 'Connection time' : 'Layover time';
+          lblConnGap.setAttribute('for', tr ? 'rail-layover-select' : 'flight-layover-select');
+        }
+        if (lblConnDelay) lblConnDelay.textContent = tr ? 'First train delay' : 'First flight delay';
+        if (lblConnFresh) lblConnFresh.textContent = tr ? 'Tracking updates' : 'Airline updates';
+
+        if (flightLayoverSelect) {
+          flightLayoverSelect.style.display = showFlightOpen ? 'block' : 'none';
+          if (showFlightOpen) {
+            const wantLay = String(Number(state.flightLayoverMin || 90));
+            const hasOpt = Array.from(flightLayoverSelect.options).some((o) => o.value === wantLay);
+            if (!hasOpt) {
+              const ex = document.createElement('option');
+              ex.value = wantLay;
+              ex.textContent = wantLay + ' mins';
+              flightLayoverSelect.appendChild(ex);
+            }
+            flightLayoverSelect.value = wantLay;
+          }
+        }
+        if (railSelect) {
+          railSelect.style.display = showTrainPanel ? 'block' : 'none';
+          railSelect.value = String(Number(state.railLayoverMin || 45));
+        }
         if (leg1DelaySelect) {
-          const showDelay = tr || hasFlightLayover;
-          leg1DelaySelect.style.display = showDelay ? 'inline-block' : 'none';
           const wantDelay = String(Number(state.reportedDelayMin || 0));
           const hasOpt = Array.from(leg1DelaySelect.options).some((o) => o.value === wantDelay);
           if (!hasOpt && Number(wantDelay) > 0) {
             const extra = document.createElement('option');
             extra.value = wantDelay;
-            extra.textContent = 'Leg 1: +' + wantDelay + 'm';
+            extra.textContent = '+' + wantDelay + ' mins late';
             leg1DelaySelect.appendChild(extra);
           }
           leg1DelaySelect.value = wantDelay;
         }
-        if (railFreshGroup) {
-          railFreshGroup.style.display = (tr || hasFlightLayover) ? 'inline-flex' : 'none';
+        if (connHelperNote && showPanel) {
+          const isStale = Number(state.railDataAgeMin || 5) >= 60;
+          if (showTrainPanel) {
+            const m = RAIL_HUB_META[activeDest.station_code] || RAIL_HUB_META.NDLS;
+            connHelperNote.textContent = isStale
+              ? 'Includes ' + m.transferMin + ' min walk across ' + m.short + ' (' + m.platforms + ' platforms). Tracking hasn\'t refreshed in 1h+, so FogGate adds a 25 min safety buffer to warn you early.'
+              : 'Includes ' + m.transferMin + ' min walk across ' + m.short + ' (' + m.platforms + ' platforms) and a 5 min live safety buffer.';
+          } else {
+            const aMeta = AIRPORT_TRANSFER_META[activeDest.icao] || { transferMin: 35 };
+            connHelperNote.textContent = isStale
+              ? 'Includes ' + aMeta.transferMin + ' min gate transfer at ' + activeDest.city + '. Airline updates are stale (1h+), so FogGate adds a 25 min safety buffer.'
+              : 'Includes ' + aMeta.transferMin + ' min gate transfer at ' + activeDest.city + ' and a 5 min live safety buffer.';
+          }
         }
       }
       window.__syncLayoverControlsVisibility = syncLayoverControlsVisibility;
+
+      if (btnToggleFlightConn) {
+        btnToggleFlightConn.addEventListener('click', () => {
+          state.flightConnOpen = true;
+          if (!state.flightLayoverMin || state.flightLayoverMin <= 0) state.flightLayoverMin = 90;
+          syncLayoverControlsVisibility();
+          renderHero();
+        });
+      }
+
+      if (btnHideFlightConn) {
+        btnHideFlightConn.addEventListener('click', () => {
+          state.flightConnOpen = false;
+          state.flightLayoverMin = 0;
+          state.reportedDelayMin = 0;
+          syncLayoverControlsVisibility();
+          renderHero();
+        });
+      }
 
       function refreshDestLabels() {
         if (!destSelectEl) return;
@@ -4124,16 +4395,16 @@
         if (tr) {
           const prev = state.destRailCode === state.currentRailCode ? '' : state.destRailCode;
           state.destRailCode = prev;
-          destSelectEl.setAttribute('aria-label', 'Transfer railway junction');
+          destSelectEl.setAttribute('aria-label', 'Connecting railway station');
           const ph = document.createElement('option');
           ph.value = '';
-          ph.textContent = 'Single station...';
+          ph.textContent = 'Single station (no transfer)';
           destSelectEl.appendChild(ph);
           RAIL_HUB_ORDER.forEach((code) => {
             const m = RAIL_HUB_META[code];
             const o = document.createElement('option');
             o.value = code;
-            o.textContent = 'Via: ' + m.short + ' (' + m.code + ' \u00B7 ' + m.platforms + ' PF)';
+            o.textContent = 'Connecting at ' + m.short + ' (' + m.platforms + ' platforms)';
             if (code === state.currentRailCode) o.disabled = true;
             destSelectEl.appendChild(o);
           });
@@ -4143,13 +4414,13 @@
           state.destIcao = prev;
           destSelectEl.setAttribute('aria-label', 'Destination airport');
           const opts = [
-            ['', 'Add destination...'],
-            ['VIDP', 'To: Delhi (DEL)'],
-            ['VICG', 'To: Chandigarh (IXC)'],
-            ['VIAR', 'To: Amritsar (ATQ)'],
-            ['VILK', 'To: Lucknow (LKO)'],
-            ['VIJP', 'To: Jaipur (JAI)'],
-            ['VISR', 'To: Srinagar (SXR)']
+            ['', 'Flying to...'],
+            ['VIDP', 'Delhi (DEL)'],
+            ['VICG', 'Chandigarh (IXC)'],
+            ['VIAR', 'Amritsar (ATQ)'],
+            ['VILK', 'Lucknow (LKO)'],
+            ['VIJP', 'Jaipur (JAI)'],
+            ['VISR', 'Srinagar (SXR)']
           ];
           opts.forEach(([val, label]) => {
             const o = document.createElement('option');
@@ -4186,12 +4457,12 @@
         setElText(
           'alert-subtitle',
           tr
-            ? 'Get notified if fog speed caps or patchy updates put your two-leg rail transfer at risk.'
+            ? 'Get notified if fog delays or stale tracking put your train connection at risk.'
             : 'Get notified if runway visibility drops below takeoff minimums before you book your cab.'
         );
         if (armBtn) armBtn.textContent = tr ? 'Arm Train Alert' : 'Arm Flight Alert';
         if (watchFlightInput) {
-          watchFlightInput.placeholder = tr ? 'Leg 1 -> Leg 2 Train # (e.g. 12004 -> 12420)' : 'Flight # (e.g. 6E-204)';
+          watchFlightInput.placeholder = tr ? 'Train # (e.g. 12004 -> 12420)' : 'Flight # (e.g. 6E-204)';
         }
         renderCityPills();
         refreshDestLabels();
@@ -4205,6 +4476,7 @@
           state.travelMode = 'flights';
           state.scrubIndex = 0;
           state.destIcao = '';
+          state.flightConnOpen = false;
           state.flightLayoverMin = 0;
           state.reportedDelayMin = 0;
           if (state.airportsByIcao[state.currentIcao]) {
@@ -4218,6 +4490,8 @@
         modeTrainsBtn.addEventListener('click', () => {
           state.travelMode = 'trains';
           state.scrubIndex = 0;
+          state.flightConnOpen = false;
+          state.flightLayoverMin = 0;
           state.reportedDelayMin = 0;
           if (!state.destRailCode || state.destRailCode === state.currentRailCode) {
             state.destRailCode = state.currentRailCode === 'NDLS' ? 'CNB' : 'NDLS';
@@ -4552,8 +4826,12 @@
       if (qMode === 'trains' || qMode === 'train') state.travelMode = 'trains';
       if (qDelay > 0) state.reportedDelayMin = Math.min(240, qDelay);
       if (qLayover > 0) {
-        if (state.travelMode === 'trains') state.railLayoverMin = qLayover;
-        else state.flightLayoverMin = qLayover;
+        if (state.travelMode === 'trains') {
+          state.railLayoverMin = qLayover;
+        } else {
+          state.flightLayoverMin = qLayover;
+          state.flightConnOpen = true;
+        }
       }
       if (qFresh === 'patchy') {
         state.railDataAgeMin = 75;

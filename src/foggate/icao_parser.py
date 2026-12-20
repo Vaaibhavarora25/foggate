@@ -413,8 +413,8 @@ def evaluate_flight_connection(
             f"Fire alert ({alert_action}): margin {effective_margin_min:+d}m after "
             f"{patchy_update_buffer_min}m uncertainty buffer ({alert_confidence})."
         )
-        headline = f"Connection at risk - Leg 1 delayed ~{estimated_delay_min} min."
-        advice = f"{delay_reason}. Backups at {dest_iata} ({terminal_transfer_min}m transfer): {backup_str}."
+        headline = f"Likely to miss your connection at {dest_city}."
+        advice = f"{delay_reason} (~{estimated_delay_min}m delay). Next flights from {dest_city}: {backup_str}."
     elif effective_margin_min < 15:
         connection_status = "AT_RISK"
         should_alert = True
@@ -423,8 +423,8 @@ def evaluate_flight_connection(
             f"Fire warning ({alert_action}): tight {effective_margin_min:+d}m margin under "
             f"{patchy_update_buffer_min}m uncertainty buffer ({alert_confidence})."
         )
-        headline = f"Tight layover - only {effective_margin_min} min margin left."
-        advice = f"{delay_reason}. Backups at {dest_iata} ({terminal_transfer_min}m transfer): {backup_str}."
+        headline = f"Tight layover - only {effective_margin_min} mins to spare."
+        advice = f"{delay_reason}. Backup flights from {dest_city}: {backup_str}."
     else:
         connection_status = "SAFE"
         should_alert = False
@@ -433,10 +433,10 @@ def evaluate_flight_connection(
             f"Stay silent ({alert_action}): {effective_margin_min:+d}m margin clears "
             f"15m threshold ({alert_confidence})."
         )
-        headline = f"Connecting flight via {dest_iata} looks safe."
+        headline = f"You're good to make your {dest_city} layover."
         advice = (
             f"{orig_iata} -> {dest_iata} ({_fmt_vis_short(effective_vis_m)}). "
-            f"{delay_reason} leaves {effective_margin_min} min buffer at {dest_city}."
+            f"Leaves about {effective_margin_min} mins to spare at {dest_city}."
         )
 
     return {
@@ -895,7 +895,7 @@ def evaluate_rail_connection(
         delay_source = "reported"
         delay_label = "reported delay"
         if fog_delay_min == 0:
-            speed_reason = f"Leg 1 running {reported}m late"
+            speed_reason = f"First train running {reported} mins late"
     elif fog_delay_min > 0:
         delay_source = "fog"
         delay_label = "fog delay"
@@ -944,8 +944,9 @@ def evaluate_rail_connection(
             f"Fire alert ({alert_action}): margin {effective_margin_min:+d}m after "
             f"{patchy_update_buffer_min}m uncertainty buffer ({alert_confidence})."
         )
-        headline = f"Connection at risk - Leg 1 delayed ~{estimated_delay_min} min."
-        advice = f"{speed_reason}. Next at {transfer_code} ({platforms} PF · {platform_transfer_min}m walk): {backup_str}."
+        headline = f"Likely to miss your connection at {transfer_name}."
+        delay_note = "" if delay_source == "reported" and fog_delay_min == 0 else f" (~{estimated_delay_min}m delay)"
+        advice = f"{speed_reason}{delay_note}. Next trains from {transfer_name}: {backup_str}."
     elif effective_margin_min < 15:
         connection_status = "AT_RISK"
         should_alert = True
@@ -954,8 +955,8 @@ def evaluate_rail_connection(
             f"Fire warning ({alert_action}): tight {effective_margin_min:+d}m margin under "
             f"{patchy_update_buffer_min}m uncertainty buffer ({alert_confidence})."
         )
-        headline = f"Tight transfer - only {effective_margin_min} min margin left."
-        advice = f"{speed_reason}. Backups at {transfer_code} ({platforms} PF · {platform_transfer_min}m walk): {backup_str}."
+        headline = f"Tight connection - only {effective_margin_min} mins to spare."
+        advice = f"{speed_reason}. Backup trains from {transfer_name}: {backup_str}."
     else:
         connection_status = "SAFE"
         should_alert = False
@@ -964,7 +965,7 @@ def evaluate_rail_connection(
             f"Stay silent ({alert_action}): {effective_margin_min:+d}m margin clears "
             f"15m threshold ({alert_confidence})."
         )
-        headline = "Your train connection looks safe."
+        headline = "You're good to make your connection."
         advice = f"{route_code} ({_fmt_vis_short(effective_vis_m)}) · {speed_cap_kmh} km/h max express speed."
 
     briefing_text = (
