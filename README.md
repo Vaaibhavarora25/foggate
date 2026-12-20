@@ -1,5 +1,7 @@
 # FogGate
 
+[![CI](https://github.com/Vaaibhavarora25/foggate/actions/workflows/ci.yml/badge.svg)](https://github.com/Vaaibhavarora25/foggate/actions/workflows/ci.yml)
+
 Live North India winter fog checker for flights (6 airports) and two-leg train connections (10 major railway junctions), built for AWS (`ap-southeast-2`).
 
 - **Live Preview:** https://foggate.vercel.app
@@ -17,12 +19,12 @@ Every December and January across North India (`DEL`, `IXC`, `ATQ`, `LKO`, `JAI`
 
 ## What it does
 
-- **Flights (6 hubs):** Check a single airport or an Origin to Destination route (`GET /api/route`) across `DEL`, `IXC`, `ATQ`, `LKO`, `JAI`, and `SXR`. Evaluates `worst(Origin, Destination)` for regular jets (`CAT-IIIB`) vs smaller aircraft (`CAT-I`), with 4 clickable IST forecast cards spanning 24 hours (`Right Now`, `+6 hrs`, `+12 hrs`, `+24 hrs`), a `Best Clear Window` highlight, and an IST cab advisory when fog is present. Selecting a destination also unlocks a **Connecting Flight Layover** check (`Direct` or `60-180 min`, optional `Leg 1` delay override, and `Live (5m)` vs `Patchy (75m)` freshness buffer) with the same real-time `HOLD SILENT` / `WARN EARLY` / `REBOOK NOW` alert policy pill.
-- **Trains (10 major North India junctions, AWS Winter Hacks "Fog Mode"):** Top bar covers the 6 trunk choke points (`NDLS` New Delhi 16 PF, `CNB` Kanpur Central 10 PF, `PRYJ` Prayagraj 10 PF, `UMB` Ambala Cantt 7 PF, `LKO` Lucknow NR 9 PF, `PNBE` Patna 10 PF). The transfer dropdown adds `AGC` Agra Cantt, `ASR` Amritsar, `JP` Jaipur, and `JAT` Jammu Tawi. Pick your transfer time (`30-120 min`), optional `Leg 1` reported delay (`Auto` or `+20m` to `+90m`), and toggle `Live (5m)` vs `Patchy (75m)` updates to see the exact margin equation (`transfer - fog/reported delay - station walk - update buffer`), live decision policy pill (`HOLD SILENT` / `WARN EARLY` / `REBOOK NOW`), dynamic yellow-black pixel station nameplate, and 2 reference backup trains for that junction. Uses live `aviationweather.gov` METAR where available and live Open-Meteo coordinates for `CNB`, `PRYJ`, and fallbacks.
-- **Alerts & sharing:** Arm a corridor-aware watch with duplicate protection (`HTTP 409`). Use `ntfy:your-topic` to get a real phone push through `ntfy.sh` during demos (SMS/WhatsApp requires carrier DLT templates in India). Includes a 1-click English + Hindi WhatsApp update copy button.
+- **Flights (6 hubs):** Check a single airport or an Origin to Destination route (`GET /api/route`) across `DEL`, `IXC`, `ATQ`, `LKO`, `JAI`, and `SXR`. Evaluates `worst(Origin, Destination)` for regular jets (`CAT-IIIB`) vs smaller aircraft (`CAT-I`), with a flat **24-hour fog outlook** IST timeline, `Best clear window` highlight, and IST cab advisory when fog is present. Selecting a destination also reveals inline `Layover`, `First flight` delay override, and `Live` vs `Stale (1h+)` update controls with a **5px proportional margin bar** (`Delay · Walk · Buffer` vs cutoff tick).
+- **Trains (10 major North India junctions, AWS Winter Hacks "Fog Mode"):** Top strip covers the 6 trunk choke points (`NDLS` New Delhi 16 PF, `CNB` Kanpur Central 10 PF, `PRYJ` Prayagraj 10 PF, `UMB` Ambala Cantt 7 PF, `LKO` Lucknow NR 9 PF, `PNBE` Patna 10 PF). The `Changing at` dropdown adds `AGC` Agra Cantt, `ASR` Amritsar, `JP` Jaipur, and `JAT` Jammu Tawi. Pick your `Connection gap` (`30m–2h`), optional `First train` delay (`Auto` or `+20m…+90m`), and toggle `Live` vs `Stale (1h+)` updates to see the **5px proportional connection margin bar**, plain-English breakdown, dynamic yellow-black pixel station nameplate, subtle stale-signal blink, and 2 reference backup trains for that junction.
+- **Alerts & sharing:** Arm a corridor-aware watch with duplicate protection (`HTTP 409`). Use `ntfy:your-topic` to get a clickable `ntfy.sh/<topic>` link for real phone pushes during demos (SMS/WhatsApp requires carrier DLT templates in India). Includes a 1-click English + Hindi WhatsApp update copy button.
 - **Voice briefings:** Uses Amazon Polly (`Aditi`) English + Hindi SSML MP3s cached in S3 on AWS, with browser `speechSynthesis` fallback locally/on Vercel.
-- **Jan 14, 2024 blackout replay:** One-click labeled replay modeled on the Jan 14, 2024 Delhi `50 m` fog ground-stop event so anyone can test heavy fog alerts anytime.
-- **Technical drawer:** Keeps the main screen calm while tucking the Leaflet OpenStreetMap radar (`opensky.sample_aircraft`), 24h TAF windows, raw METAR/TAF text, AWS pipeline trace, and a live **Run 50-Thread Race Test** button (`POST /api/bench/race`) at the bottom.
+- **Corridor Jan 14, 2024 blackout replay:** One-click `Demo: Jan '24 Fog` (`corridor: true`) replays a realistic North India fog wave across all 6 airports (`DEL 50 m`, `ATQ 120 m`, `LKO 250 m`, `IXC 350 m`, `JAI 600 m`, `SXR 2.4 km` clear) and all 10 rail hubs so every speed tier (`50 / 75 / 110 km/h`) and hub status dot can be tested anytime.
+- **Technical drawer:** Keeps the main screen calm while tucking the Leaflet OpenStreetMap radar (`opensky.sample_aircraft`), 24h TAF windows, raw METAR/TAF text, interactive AWS pipeline SVG, active alert decision policy trace, and a live **Run 50-Thread Race Test** button (`POST /api/bench/race`) at the bottom.
 - **Known limits:** Backup train suggestions are reference corridor timetables (not live NTES GPS), flight checks only look at runway visibility (not crew FDTL or aircraft rotations), and SMS/WhatsApp is skipped in favor of `ntfy.sh`.
 
 ## AWS architecture (`infra/template.yaml`)
@@ -67,11 +69,12 @@ flowchart LR
 - `infra/template.yaml` & `scripts/deploy_aws.py` - CloudFormation stack and Lambda packager for `ap-southeast-2`
 - `scripts/verify_localstack.py` - LocalStack end-to-end verification (DynamoDB conditional fencing, SQS+DLQ, S3)
 - `eval/transition_race_bench.py` - 50-thread concurrency benchmark
-- **`tests/`** - 29 unit and handler tests (`pytest`)
+- `.github/workflows/ci.yml` - GitHub Actions CI (`pytest`, 50-thread race bench, `compileall`, JS `node --check`)
+- **`tests/`** - 30 unit and handler tests (`pytest`)
 
 ## Verification results
 
-- **`pytest -v`:** 29 passed (METAR/TAF boundaries, sub-zero temps, jet vs regional divergence, flight corridors, connecting flight layover & reported delay policy, 10 rail hubs, rail `HOLD_SILENT`/`WARN_EARLY`/`REBOOK_NOW` transitions across `Live` vs `Patchy` freshness, `NDLS -> CNB` watch idempotency & replay dispatch, destination-side `CNB -> NDLS` origin preservation, `VICG -> UMB` live push formatting with backup service note, paginated DynamoDB scans, `FOGGATE_AWS_REGION` health override, and concurrency race endpoint).
+- **`pytest -v`:** 30 passed (METAR/TAF boundaries, sub-zero temps, jet vs regional divergence, flight corridors, connecting flight layover & reported delay policy, 10 rail hubs, rail `HOLD_SILENT`/`WARN_EARLY`/`REBOOK_NOW` transitions across `Live` vs `Stale` freshness, multi-hub corridor Jan '24 replay across 6 airports & 10 rail hubs, `NDLS -> CNB` watch idempotency & replay dispatch, destination-side `CNB -> NDLS` origin preservation, `VICG -> UMB` live push formatting with backup service note, paginated DynamoDB scans, `FOGGATE_AWS_REGION` health override, and concurrency race endpoint).
 - **50-thread race benchmark (`eval/transition_race_bench.py` / `POST /api/bench/race`):** `1` transition lock winner (`49` fenced), `1` watch idempotency winner (`49` duplicates blocked), `passed: true`.
 - **Live Vercel verification (`https://foggate.vercel.app`):** `GET /` (`200`), `GET /api/health` (`200`), `GET /api/airports` (`6` live hubs), `GET /api/rail/hubs` (`10` live junctions), and `POST /api/rail/connection` (`200`).
 - **Live AWS `ap-southeast-2` verification (Dec 17):** `GET /api/health` (`store_backend: "dynamodb"`), `POST /api/ingest` (`6.85 s`, all 6 live hubs), duplicate `POST /api/watches` (`201` -> `409`), and `POST /api/replay` (`Step Functions SUCCEEDED`, Polly `Aditi` S3 MP3 `167,123` bytes `audio/mpeg`, watch marked `ALERTED`).

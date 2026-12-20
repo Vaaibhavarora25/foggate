@@ -129,6 +129,98 @@
       color: #fca5a5;
     }
 
+    /* Sleek 5px Proportional Connection Margin Bar */
+    .conn-margin-bar {
+      display: none;
+      margin: -3px 0 13px;
+      max-width: 440px;
+    }
+
+    .margin-track {
+      position: relative;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      display: flex;
+      overflow: visible;
+    }
+
+    .margin-seg {
+      height: 100%;
+      transition: width 0.28s ease, background-color 0.22s ease;
+    }
+
+    .margin-seg.seg-delay {
+      background: #f59e0b;
+      border-radius: 999px 0 0 999px;
+    }
+
+    .margin-seg.seg-delay.missed {
+      background: #ef4444;
+    }
+
+    .margin-seg.seg-walk {
+      background: #38bdf8;
+    }
+
+    .margin-seg.seg-buf {
+      background: rgba(203, 213, 225, 0.62);
+      border-radius: 0 999px 999px 0;
+    }
+
+    .margin-seg.seg-buf.stale {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(226, 232, 240, 0.72),
+        rgba(226, 232, 240, 0.72) 3px,
+        rgba(148, 163, 184, 0.28) 3px,
+        rgba(148, 163, 184, 0.28) 6px
+      );
+    }
+
+    .margin-cutoff-tick {
+      position: absolute;
+      top: -3px;
+      width: 2px;
+      height: 11px;
+      background: #f8fafc;
+      border-radius: 1px;
+      transform: translateX(-1px);
+      transition: left 0.28s ease;
+    }
+
+    .margin-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: rgba(203, 213, 225, 0.8);
+      text-shadow: 0 1px 8px rgba(7, 14, 28, 0.8);
+    }
+
+    .margin-legend-keys {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+
+    .margin-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .margin-swatch {
+      width: 6px;
+      height: 6px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
     /* Weightless 2-Line Sky Telemetry Whisper (No Gauge Bar!) */
     .hero-sky-telemetry {
       position: absolute;
@@ -416,9 +508,9 @@
 
     .hero-action-btn {
       appearance: none;
-      border: 1px solid rgba(248, 250, 252, 0.18);
-      background: rgba(9, 19, 36, 0.42);
-      backdrop-filter: blur(6px);
+      border: 1px solid rgba(248, 250, 252, 0.24);
+      background: rgba(9, 19, 36, 0.72);
+      backdrop-filter: blur(8px);
       color: var(--text-bright);
       font-family: var(--font-sans);
       font-weight: 600;
@@ -431,8 +523,8 @@
     }
 
     .hero-action-btn:hover {
-      border-color: rgba(248, 250, 252, 0.42);
-      background: rgba(15, 29, 52, 0.68);
+      border-color: rgba(248, 250, 252, 0.48);
+      background: rgba(15, 29, 52, 0.86);
     }
 
     .rvr-ruler {
@@ -565,6 +657,22 @@
       height: 100%;
       pointer-events: none;
       z-index: 4;
+    }
+
+    /* Subtle upper sky scrim keeps dense 50m fog vivid on the diorama while text stays razor-sharp */
+    .window-illustration::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(7, 15, 30, 0.56) 0%,
+        rgba(7, 15, 30, 0.44) 48%,
+        rgba(7, 15, 30, 0.12) 66%,
+        rgba(7, 15, 30, 0) 78%
+      );
+      pointer-events: none;
+      z-index: 5;
     }
 
     /* Calm Minimal Single-Column Hero */
@@ -1654,6 +1762,23 @@
 
             <div class="rail-math-strip" id="rail-math-strip"></div>
 
+            <div class="conn-margin-bar" id="conn-margin-bar" aria-hidden="true">
+              <div class="margin-track">
+                <div class="margin-seg seg-delay" id="mb-seg-delay" style="width:0%;"></div>
+                <div class="margin-seg seg-walk" id="mb-seg-walk" style="width:0%;"></div>
+                <div class="margin-seg seg-buf" id="mb-seg-buf" style="width:0%;"></div>
+                <div class="margin-cutoff-tick" id="mb-cutoff-tick" style="left:80%;"></div>
+              </div>
+              <div class="margin-legend">
+                <span class="margin-legend-keys">
+                  <span class="margin-key"><span class="margin-swatch" id="mb-swatch-delay" style="background:#f59e0b;"></span>Delay</span>
+                  <span class="margin-key"><span class="margin-swatch" style="background:#38bdf8;"></span>Walk</span>
+                  <span class="margin-key"><span class="margin-swatch" style="background:rgba(203,213,225,0.72);"></span>Buffer</span>
+                </span>
+                <span id="mb-cutoff-label">Gap: 45m</span>
+              </div>
+            </div>
+
             <p class="verdict-sub" id="verdict-sub">
               <span id="heroAdvice">2.3 km visibility &middot; 11&deg;C &middot; Calm wind. Takeoffs and landings are running smoothly.</span>
             </p>
@@ -2326,6 +2451,10 @@
                     <div class="aws-key">BACKEND STORE &amp; REGION</div>
                     <div class="aws-val" id="aws-backend">--</div>
                   </div>
+                  <div class="aws-box" style="grid-column: 1 / -1;">
+                    <div class="aws-key">ACTIVE ALERT DECISION POLICY</div>
+                    <div class="aws-val" id="aws-policy-trace">HOLD_SILENT | Feed: LIVE | Transition lock: state_epoch</div>
+                  </div>
                 </div>
 
                 <div class="race-bar">
@@ -2559,10 +2688,16 @@
           tone: 'crimson',
           mathClass: 'missed',
           mathHtml: mathHtml,
+          layover: layover,
+          delayMin: delayMin,
+          walkMin: transferR.transferMin,
+          bufMin: staleBuf,
+          margin: margin,
+          ageMin: ageMin,
           kicker: kicker,
           transferCode: transferR.code,
           headline: 'Likely to miss your connection at ' + transferR.name + '.',
-          advice: speedReason + ' (~' + delayMin + 'm delay). Next trains from ' + transferR.name + ': ' + backups + '.',
+          advice: speedReason.replace(' (', ' ').replace(')', '') + (delaySource === 'reported' && fogDelayMin === 0 ? '' : (', ~' + delayMin + 'm delay')) + '. Next trains from ' + transferR.name + ': ' + backups + '.',
           pill: 'RAIL FOG HOLD'
         };
       }
@@ -2573,6 +2708,12 @@
           tone: 'amber',
           mathClass: 'risk',
           mathHtml: mathHtml,
+          layover: layover,
+          delayMin: delayMin,
+          walkMin: transferR.transferMin,
+          bufMin: staleBuf,
+          margin: margin,
+          ageMin: ageMin,
           kicker: kicker,
           transferCode: transferR.code,
           headline: 'Tight connection - only ' + margin + ' mins to spare.',
@@ -2586,6 +2727,12 @@
         tone: '',
         mathClass: '',
         mathHtml: mathHtml,
+        layover: layover,
+        delayMin: delayMin,
+        walkMin: transferR.transferMin,
+        bufMin: staleBuf,
+        margin: margin,
+        ageMin: ageMin,
         kicker: kicker,
         transferCode: transferR.code,
         headline: "You're good to make your connection.",
@@ -2620,6 +2767,11 @@
           tone: 'crimson',
           mathClass: 'missed',
           mathHtml: mathHtml,
+          layover: layover,
+          delayMin: delayMin,
+          walkMin: walkMin,
+          bufMin: staleBuf,
+          ageMin: ageMin,
           margin: margin,
           headline: 'Likely to miss your connection at ' + destSnap.city + '.',
           advice: delayReason + ' (~' + delayMin + 'm delay). Next flights from ' + destSnap.city + ': ' + backups + '.',
@@ -2633,6 +2785,11 @@
           tone: 'amber',
           mathClass: 'risk',
           mathHtml: mathHtml,
+          layover: layover,
+          delayMin: delayMin,
+          walkMin: walkMin,
+          bufMin: staleBuf,
+          ageMin: ageMin,
           margin: margin,
           headline: 'Tight layover - only ' + margin + ' mins to spare.',
           advice: delayReason + '. Backup flights from ' + destSnap.city + ': ' + backups + '.',
@@ -2645,11 +2802,61 @@
         tone: '',
         mathClass: '',
         mathHtml: mathHtml,
+        layover: layover,
+        delayMin: delayMin,
+        walkMin: walkMin,
+        bufMin: staleBuf,
+        ageMin: ageMin,
         margin: margin,
         headline: 'Connecting flight via ' + destSnap.iata + ' looks safe.',
         advice: origSnap.iata + ' -> ' + destSnap.iata + ' (' + formatVisHuman(visM) + '). ' + delayReason + ' leaves ' + margin + ' min buffer at ' + destSnap.city + '.',
         pill: 'LAYOVER SAFE'
       };
+    }
+
+    function updateConnectionMarginBar(show, layover, delayMin, walkMin, bufMin, margin, ageMin, alertAction) {
+      const wrap = document.getElementById('conn-margin-bar');
+      if (!wrap) return;
+      if (!show) {
+        wrap.style.display = 'none';
+        return;
+      }
+      wrap.style.display = 'block';
+      const l = Math.max(15, Number(layover || 45));
+      const d = Math.max(0, Number(delayMin || 0));
+      const w = Math.max(0, Number(walkMin || 0));
+      const b = Math.max(0, Number(bufMin || 0));
+      const used = d + w + b;
+      const scaleMax = Math.max(l, used, 1) * 1.12;
+      const elDelay = document.getElementById('mb-seg-delay');
+      const elWalk = document.getElementById('mb-seg-walk');
+      const elBuf = document.getElementById('mb-seg-buf');
+      const elTick = document.getElementById('mb-cutoff-tick');
+      const elLbl = document.getElementById('mb-cutoff-label');
+      const elSw = document.getElementById('mb-swatch-delay');
+      const isMissed = Number(margin) < 0;
+      if (elDelay) {
+        elDelay.style.width = ((d / scaleMax) * 100).toFixed(1) + '%';
+        elDelay.classList.toggle('missed', isMissed);
+      }
+      if (elWalk) elWalk.style.width = ((w / scaleMax) * 100).toFixed(1) + '%';
+      if (elBuf) {
+        elBuf.style.width = ((b / scaleMax) * 100).toFixed(1) + '%';
+        elBuf.classList.toggle('stale', Number(ageMin || 5) >= 60);
+      }
+      if (elTick) elTick.style.left = Math.min(98, (l / scaleMax) * 100).toFixed(1) + '%';
+      if (elLbl) elLbl.textContent = 'Gap: ' + l + 'm';
+      if (elSw) elSw.style.background = isMissed ? '#ef4444' : '#f59e0b';
+
+      const policyEl = document.getElementById('aws-policy-trace');
+      if (policyEl) {
+        const ageNum = Number(ageMin || 5);
+        const conf = ageNum >= 60 ? 'LOW (' + ageNum + 'm stale)' : (ageNum >= 20 ? 'MEDIUM' : 'HIGH (' + ageNum + 'm live)');
+        policyEl.textContent =
+          String(alertAction || (isMissed ? 'REBOOK_NOW' : (Number(margin) < 15 ? 'WARN_EARLY' : 'HOLD_SILENT'))) +
+          ' | Confidence: ' + conf +
+          ' | Safety buffer: +' + b + 'm | Margin: ' + (Number(margin) >= 0 ? ('+' + Number(margin)) : Number(margin)) + 'm';
+      }
     }
 
     async function syncLiveFlightRouteFromBackend(origSnap, destSnap) {
@@ -2691,6 +2898,16 @@
         }
         if (conn.headline) setElText('heroHeadline', conn.headline);
         if (conn.advice) setElText('heroAdvice', conn.advice);
+        updateConnectionMarginBar(
+          true,
+          conn.scheduled_layover_min,
+          conn.estimated_delay_min,
+          conn.terminal_transfer_min,
+          conn.patchy_update_buffer_min,
+          conn.effective_margin_min,
+          conn.data_age_min,
+          conn.alert_action
+        );
       } catch (_err) {
         // Optimistic local calculation remains visible
       }
@@ -2740,6 +2957,16 @@
         if (apiRes.advice) setElText('heroAdvice', apiRes.advice);
         const plate = document.getElementById('pixelRailNameplate');
         if (plate && apiRes.transfer_station_code) plate.textContent = apiRes.transfer_station_code;
+        updateConnectionMarginBar(
+          true,
+          apiRes.scheduled_layover_min,
+          apiRes.estimated_delay_min,
+          apiRes.platform_transfer_min,
+          apiRes.patchy_update_buffer_min,
+          apiRes.effective_margin_min,
+          apiRes.data_age_min,
+          apiRes.alert_action
+        );
       } catch (_err) {
         // Optimistic local calculation remains visible
       }
@@ -3577,11 +3804,14 @@
         setElText('verdictPill', rv.pill);
         const plate = document.getElementById('pixelRailNameplate');
         if (plate && rv.transferCode) plate.textContent = rv.transferCode;
+        const railSig = document.getElementById('pixelRailSignal');
+        if (railSig) railSig.classList.toggle('signal-patchy-blink', Number(state.railDataAgeMin || 5) >= 60);
         if (mathStrip) {
           mathStrip.style.display = 'block';
           mathStrip.innerHTML = rv.mathHtml;
           mathStrip.className = 'rail-math-strip' + (rv.mathClass ? (' ' + rv.mathClass) : '');
         }
+        updateConnectionMarginBar(true, rv.layover, rv.delayMin, rv.walkMin, rv.bufMin, rv.margin, rv.ageMin, rv.alertAction);
         if (idx === 0) syncLiveRailFromBackend(d, dest);
       } else if (dest && state.flightConnOpen && Number(state.flightLayoverMin || 0) > 0) {
         const fc = computeFlightConnectionLocal(d, dest, origVisM, destVisM, reqMin, destReqMin);
@@ -3594,9 +3824,16 @@
           mathStrip.innerHTML = fc.mathHtml;
           mathStrip.className = 'rail-math-strip' + (fc.mathClass ? (' ' + fc.mathClass) : '');
         }
+        updateConnectionMarginBar(true, fc.layover, fc.delayMin, fc.walkMin, fc.bufMin, fc.margin, fc.ageMin, fc.alertAction);
         if (idx === 0) syncLiveFlightRouteFromBackend(d, dest);
       } else {
         if (mathStrip) mathStrip.style.display = 'none';
+        updateConnectionMarginBar(false);
+        const policyEl = document.getElementById('aws-policy-trace');
+        if (policyEl) {
+          const stWord = visM < reqMin ? 'HIGH_DIVERSION_RISK' : (visM < 800 ? 'FOG_QUEUES' : 'ON_TIME');
+          policyEl.textContent = stWord + ' | Runway min: ' + reqMin + 'm | Transition lock: state_epoch';
+        }
       }
       if (isTrainMode || (dest && state.flightConnOpen && Number(state.flightLayoverMin || 0) > 0)) {
         // Already rendered above
@@ -4428,11 +4665,16 @@
           const rRes = await fetch('/api/replay', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ icao: 'VIDP', enabled: true })
+            body: JSON.stringify({ icao: 'VIDP', enabled: true, corridor: true })
           });
           if (rRes.ok) {
             const rb = await rRes.json();
             if (rb && rb.icao) state.airportsByIcao[rb.icao] = rb;
+            if (Array.isArray(rb.corridor_airports)) {
+              rb.corridor_airports.forEach((ap) => {
+                if (ap && ap.icao) state.airportsByIcao[ap.icao] = ap;
+              });
+            }
             const dispatched = Number(rb.alerts_dispatched || 0);
             const livePushes = Number(rb.live_pushes_sent || 0);
             if (dispatched > 0) {
@@ -4469,12 +4711,10 @@
       const returnLiveBtn = document.getElementById('btn-return-live');
       if (returnLiveBtn) {
         returnLiveBtn.addEventListener('click', async () => {
-          const dest = getActiveDest();
-          const targetIcao = (state.travelMode === 'trains' || (dest && dest.is_replay === true)) ? 'VIDP' : state.currentIcao;
           const ingRes = await fetch('/api/ingest', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ icao: targetIcao })
+            body: JSON.stringify({})
           });
           if (ingRes.ok) {
             const ingData = await ingRes.json();
@@ -4531,7 +4771,26 @@
           }
           if (flightEl) flightEl.value = '';
           const routeLabel = destCode ? (origCode + ' -> ' + destCode) : origCode;
-          setElText('watchFeedback', 'Alert armed for ' + flightNo + ' (' + routeLabel + ')');
+          const fb = document.getElementById('watchFeedback');
+          const lowerC = contact.toLowerCase();
+          let ntfyTopic = '';
+          if (lowerC.startsWith('ntfy:')) ntfyTopic = contact.slice(5).trim();
+          else if (lowerC.startsWith('https://ntfy.sh/')) ntfyTopic = contact.slice(16).trim();
+          ntfyTopic = ntfyTopic.replace(/[^A-Za-z0-9._-]/g, '');
+          if (fb && ntfyTopic) {
+            fb.textContent = 'Alert armed for ' + flightNo + ' (' + routeLabel + ') — open ';
+            const link = document.createElement('a');
+            link.href = 'https://ntfy.sh/' + ntfyTopic;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.style.color = '#38bdf8';
+            link.style.textDecoration = 'underline';
+            link.textContent = 'ntfy.sh/' + ntfyTopic;
+            fb.appendChild(link);
+            fb.appendChild(document.createTextNode(' to receive live pushes.'));
+          } else {
+            setElText('watchFeedback', 'Alert armed for ' + flightNo + ' (' + routeLabel + ')');
+          }
           await loadWatches();
         });
       }

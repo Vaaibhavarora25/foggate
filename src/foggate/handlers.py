@@ -11,8 +11,10 @@ from typing import Any
 
 from foggate.aws_services import AwsServiceSuite, deliver_live_push
 from foggate.feeds import (
+    JAN_2024_RAIL_REPLAY_VIS,
     assemble_airport_snapshots,
     assemble_rail_hub_snapshots,
+    build_corridor_replay_snapshots,
     build_historical_replay_snapshot,
     build_rail_replay_snapshot,
 )
@@ -68,7 +70,15 @@ def _get_rail_hubs_map(
     out = {k: dict(v) for k, v in cached_hubs.items()}
     vidp = store.get_airport("VIDP")
     if vidp and vidp.get("is_replay"):
-        out["NDLS"] = build_rail_replay_snapshot("NDLS")
+        vicg = store.get_airport("VICG")
+        vilk = store.get_airport("VILK")
+        corridor_active = bool((vicg and vicg.get("is_replay")) or (vilk and vilk.get("is_replay")))
+        if corridor_active:
+            for r_code, vis_m in JAN_2024_RAIL_REPLAY_VIS.items():
+                if r_code in RAIL_HUBS:
+                    out[r_code] = build_rail_replay_snapshot(r_code, vis_m=vis_m)
+        else:
+            out["NDLS"] = build_rail_replay_snapshot("NDLS")
     return out
 
 
@@ -291,6 +301,20 @@ def handle_api_request(
             updated["live_pushes_sent"] = dispatch_out.get("live_pushes_sent", 0)
         if arn:
             updated["sfn_status"] = suite.describe_execution(arn)
+        if bool(body.get("corridor", False)):
+            corridor_list: list[dict[str, Any]] = [dict(updated)]
+            for csnap in build_corridor_replay_snapshots():
+                if csnap["icao"] == stored["icao"]:
+                    continue
+                try:
+                    cstored, _, _ = store.record_snapshot(csnap, force_transition=False)
+                    corridor_list.append(_attach_fresh_urls(cstored, suite))
+                except TransitionConflictError:
+                    existing_c = store.get_airport(csnap["icao"])
+                    if existing_c:
+                        corridor_list.append(_attach_fresh_urls(existing_c, suite))
+            _clear_rail_cache()
+            updated["corridor_airports"] = corridor_list
         return _json_resp(200, updated)
 
     if method == "POST" and path == "/api/bench/race":

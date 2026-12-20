@@ -676,3 +676,33 @@ def test_route_layover_and_rail_reported_delay_handlers(monkeypatch) -> None:
     health = handle_api_request(_ev("GET", "/api/health"), store=store)
     assert health["statusCode"] == 200
     assert json.loads(health["body"])["region"] == "ap-southeast-2"
+
+
+def test_corridor_replay_updates_all_airports_and_rail_hubs(monkeypatch) -> None:
+    from foggate import handlers
+
+    monkeypatch.setattr(handlers, "assemble_rail_hub_snapshots", lambda codes=None, existing_airports=None: [])
+    handlers._clear_rail_cache()
+
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+    resp = handle_api_request(
+        _ev("POST", "/api/replay", {"icao": "VIDP", "enabled": True, "corridor": True}),
+        store=store,
+        aws_suite=suite,
+    )
+    assert resp["statusCode"] == 200
+    body = json.loads(resp["body"])
+    corridor = {a["icao"]: a for a in body["corridor_airports"]}
+    assert set(corridor.keys()) == {"VIDP", "VICG", "VIAR", "VILK", "VIJP", "VISR"}
+    assert corridor["VIDP"]["effective_rvr_m"] == 50
+    assert corridor["VICG"]["effective_rvr_m"] == 350
+    assert corridor["VISR"]["effective_rvr_m"] == 2400
+
+    rail_resp = handle_api_request(_ev("GET", "/api/rail/hubs"), store=store, aws_suite=suite)
+    assert rail_resp["statusCode"] == 200
+    hubs = {h["station_code"]: h for h in json.loads(rail_resp["body"])["rail_hubs"]}
+    assert hubs["NDLS"]["effective_rvr_m"] == 50
+    assert hubs["UMB"]["effective_rvr_m"] == 350
+    assert hubs["LKO"]["effective_rvr_m"] == 250
+    assert hubs["JAT"]["effective_rvr_m"] == 2400

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+
+      - name: Compile Python modules
+        run: python -m compileall -q src api scripts tests
+
+      - name: Run unit and handler tests
+        run: pytest -v
+
+      - name: Run 50-thread concurrency & idempotency benchmark
+        run: python eval/transition_race_bench.py
+
+      - name: Syntax-check inline JS in static/index.html
+        run: |
+          python -c "
+          import re, subprocess, tempfile, os, sys
+          html = open('src/foggate/static/index.html', encoding='utf-8').read()
+          m = re.search(r'<script>(.*)</script>', html, re.S)
+          assert m, 'missing <script> block'
+          p = os.path.join(tempfile.gettempdir(), 'foggate_ci_check.js')
+          open(p, 'w', encoding='utf-8').write(m.group(1))
+          r = subprocess.run(['node', '--check', p], capture_output=True, text=True)
+          if r.stderr: print(r.stderr)
+          sys.exit(r.returncode)
+          "

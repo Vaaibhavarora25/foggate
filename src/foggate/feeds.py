@@ -461,11 +461,128 @@ def assemble_rail_hub_snapshots(
     return snapshots
 
 
-def build_rail_replay_snapshot(station_code: str = "NDLS") -> dict[str, Any]:
+JAN_2024_CORRIDOR_PROFILES: dict[str, dict[str, Any]] = {
+    "VIAR": {"vis_m": 120, "temp_c": 4, "wx": "FG", "note": "Dense Amritsar fog bank during Jan 14, 2024 wave"},
+    "VILK": {"vis_m": 250, "temp_c": 6, "wx": "FG", "note": "Heavy Lucknow morning fog during Jan 14, 2024 wave"},
+    "VICG": {"vis_m": 350, "temp_c": 6, "wx": "FG", "note": "Chandigarh/Ambala low-visibility fog belt"},
+    "VIJP": {"vis_m": 600, "temp_c": 8, "wx": "BR", "note": "Jaipur patchy winter mist edge of Jan 14 wave"},
+    "VISR": {"vis_m": 2400, "temp_c": 1, "wx": "HZ", "note": "Clear Kashmir valley contrast during plains fog"},
+}
+
+JAN_2024_RAIL_REPLAY_VIS: dict[str, int] = {
+    "NDLS": 50,
+    "CNB": 150,
+    "PRYJ": 220,
+    "UMB": 350,
+    "LKO": 250,
+    "PNBE": 120,
+    "AGC": 180,
+    "ASR": 120,
+    "JP": 600,
+    "JAT": 2400,
+}
+
+
+def build_corridor_replay_snapshots() -> list[dict[str, Any]]:
+    """Build realistic Jan 14, 2024 corridor fog snapshots across all 6 North India airports."""
+    now_epoch = int(time.time())
+    now_iso = datetime.now(timezone.utc).isoformat()
+    out: list[dict[str, Any]] = [build_historical_replay_snapshot("VIDP")]
+    for icao, prof in JAN_2024_CORRIDOR_PROFILES.items():
+        meta = AIRPORTS[icao]
+        vis_m = int(prof["vis_m"])
+        temp_c = int(prof["temp_c"])
+        dew_c = temp_c if vis_m < 400 else max(-5, temp_c - 2)
+        wx = str(prof["wx"])
+        vis_tok = f"{vis_m:04d}"
+        temp_tok = f"{temp_c:02d}" if temp_c >= 0 else f"M{abs(temp_c):02d}"
+        dew_tok = f"{dew_c:02d}" if dew_c >= 0 else f"M{abs(dew_c):02d}"
+        raw_metar = f"METAR {icao} 140030Z 00000KT {vis_tok} {wx} {temp_tok}/{dew_tok} Q1018"
+        mid_vis = max(vis_m, int(min(1800, vis_m * 2.2)))
+        morn_vis = max(900, min(3500, vis_m * 4))
+        aft_vis = max(2500, min(6000, vis_m * 8))
+        raw_taf = (
+            f"TAF {icao} 140000Z 1400/1424 00000KT {vis_tok} {wx} "
+            f"BECMG 1405/1407 {morn_vis:04d} BR BECMG 1408/1410 {aft_vis:04d} HZ"
+        )
+        parsed_m = parse_metar(raw_metar)
+        parsed_t = parse_taf(raw_taf)
+        synthetic_burnoff = [
+            {"time_utc": "01:30Z", "temp_c": float(temp_c), "dew_c": float(dew_c), "dew_spread_c": float(temp_c - dew_c), "humidity_pct": 98.0 if vis_m < 400 else 86.0, "visibility_m": float(vis_m), "shortwave_wm2": 0.0},
+            {"time_utc": "04:00Z", "temp_c": float(temp_c + 1.5), "dew_c": float(dew_c + 0.5), "dew_spread_c": float(max(0.5, temp_c - dew_c + 1.0)), "humidity_pct": 92.0, "visibility_m": float(mid_vis), "shortwave_wm2": 95.0},
+            {"time_utc": "06:30Z", "temp_c": float(temp_c + 4.5), "dew_c": float(dew_c + 1.0), "dew_spread_c": float(max(2.0, temp_c - dew_c + 3.5)), "humidity_pct": 78.0, "visibility_m": float(morn_vis), "shortwave_wm2": 310.0},
+            {"time_utc": "09:30Z", "temp_c": float(temp_c + 8.0), "dew_c": float(dew_c + 1.0), "dew_spread_c": float(max(5.0, temp_c - dew_c + 7.0)), "humidity_pct": 60.0, "visibility_m": float(aft_vis), "shortwave_wm2": 490.0},
+        ]
+        verdict_jet = evaluate_passenger_verdict(meta, parsed_m, parsed_t, synthetic_burnoff, "CAT3B_JET")
+        verdict_reg = evaluate_passenger_verdict(meta, parsed_m, parsed_t, synthetic_burnoff, "CAT1_REGIONAL")
+        out.append(
+            {
+                "icao": icao,
+                "iata": meta["iata"],
+                "name": meta["name"],
+                "city": meta["city"],
+                "lat": meta["lat"],
+                "lon": meta["lon"],
+                "max_cat": meta["max_cat"],
+                "min_rvr_m": meta["min_rvr_m"],
+                "captured_at": now_epoch,
+                "captured_iso": now_iso,
+                "mode": "historical_replay",
+                "is_replay": True,
+                "replay_note": prof["note"],
+                "metar_status": "historical-replay",
+                "raw_metar": parsed_m["raw_metar"],
+                "raw_taf": raw_taf,
+                "effective_rvr_m": vis_m,
+                "prevailing_vis_m": parsed_m["prevailing_vis_m"],
+                "rvr": parsed_m["rvr"],
+                "wx_tokens": parsed_m["wx_tokens"],
+                "temp_c": float(temp_c),
+                "dew_c": float(dew_c),
+                "dew_point_spread_c": float(temp_c - dew_c),
+                "wind_kt": 0,
+                "qnh_hpa": 1018,
+                "cat_category": parsed_m["cat_category"],
+                "cat_severity": parsed_m["cat_severity"],
+                "taf_windows": parsed_t,
+                "hourly_burnoff": synthetic_burnoff,
+                "opensky": {"status": "historical-replay", "total_aircraft": 0, "low_altitude_count": 0, "sample_aircraft": []},
+                "verdict_jet": verdict_jet,
+                "verdict_regional": verdict_reg,
+                "polly_key": "",
+                "polly_url": "",
+                "sfn_execution_arn": "",
+            }
+        )
+    return out
+
+
+def build_rail_replay_snapshot(station_code: str = "NDLS", vis_m: int | None = None) -> dict[str, Any]:
     """Build historical Jan 14, 2024 blackout replay snapshot enriched with rail metadata."""
     code = station_code.upper() if station_code.upper() in RAIL_HUBS else "NDLS"
     meta = RAIL_HUBS[code]
     base = build_historical_replay_snapshot("VIDP")
+    eff_vis = int(vis_m) if vis_m is not None else int(base["effective_rvr_m"])
+    if vis_m is not None:
+        cat = classify_rvr_category(eff_vis, ["FG"] if eff_vis < 800 else [])
+        mid_vis = max(eff_vis, int(min(1800, eff_vis * 2.2)))
+        morn_vis = max(900, min(3500, eff_vis * 4))
+        aft_vis = max(2500, min(6000, eff_vis * 8))
+        burnoff = [
+            {"time_utc": "01:30Z", "temp_c": 4.0 if eff_vis < 400 else 6.0, "dew_c": 4.0, "dew_spread_c": 0.0 if eff_vis < 400 else 2.0, "humidity_pct": 98.0 if eff_vis < 400 else 82.0, "visibility_m": float(eff_vis), "shortwave_wm2": 0.0},
+            {"time_utc": "04:00Z", "temp_c": 6.0, "dew_c": 5.0, "dew_spread_c": 1.0, "humidity_pct": 92.0, "visibility_m": float(mid_vis), "shortwave_wm2": 95.0},
+            {"time_utc": "06:30Z", "temp_c": 9.5, "dew_c": 6.0, "dew_spread_c": 3.5, "humidity_pct": 78.0, "visibility_m": float(morn_vis), "shortwave_wm2": 310.0},
+            {"time_utc": "09:30Z", "temp_c": 13.0, "dew_c": 6.0, "dew_spread_c": 7.0, "humidity_pct": 60.0, "visibility_m": float(aft_vis), "shortwave_wm2": 490.0},
+        ]
+        base.update(
+            {
+                "effective_rvr_m": eff_vis,
+                "cat_category": cat,
+                "hourly_burnoff": burnoff,
+                "temp_c": 4.0 if eff_vis < 400 else (1.0 if code == "JAT" else 6.0),
+                "raw_metar": f"REPLAY {code} 140030Z 00000KT {eff_vis:04d} {'FG' if eff_vis < 800 else 'HZ'}",
+            }
+        )
     base.update(
         {
             "station_code": code,
@@ -477,7 +594,7 @@ def build_rail_replay_snapshot(station_code: str = "NDLS") -> dict[str, Any]:
             "platform_transfer_min": meta["platform_transfer_min"],
             "backup_services": list(meta["backup_services"]),
             "next_services": meta["next_services"],
-            "data_source": "Historical Replay (Jan 14, 2024 Delhi Blackout)",
+            "data_source": "Historical Replay (Jan 14, 2024 Fog Wave)",
         }
     )
     return base
