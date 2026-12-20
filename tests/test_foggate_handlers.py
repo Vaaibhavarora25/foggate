@@ -599,3 +599,80 @@ def test_dynamodb_list_scans_paginate_all_pages() -> None:
     items = store.list_airports()
     assert store._table.calls == 2
     assert [x["icao"] for x in items] == ["VICG", "VIDP"]
+
+
+def test_route_layover_and_rail_reported_delay_handlers(monkeypatch) -> None:
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+    for code, iata, city in (("VIDP", "DEL", "Delhi"), ("VISR", "SXR", "Srinagar")):
+        snap = build_historical_replay_snapshot(code)
+        snap["iata"] = iata
+        snap["city"] = city
+        snap["is_replay"] = False
+        snap["effective_rvr_m"] = 2200
+        snap["cat_category"] = "NORMAL"
+        snap["cat_severity"] = 0
+        for vkey in ("verdict_jet", "verdict_regional"):
+            if isinstance(snap.get(vkey), dict):
+                snap[vkey] = {**snap[vkey], "verdict": "ON_TIME", "current_rvr_m": 2200, "worst_taf_cat": "NORMAL"}
+        store.record_snapshot(snap)
+
+    # /api/route without layover_min keeps clean legacy payload
+    r_plain = handle_api_request(
+        _ev("GET", "/api/route", qs={"origin": "VIDP", "dest": "VISR"}),
+        store=store,
+        aws_suite=suite,
+    )
+    assert r_plain["statusCode"] == 200
+    assert "connection" not in json.loads(r_plain["body"])
+
+    # /api/route with layover_min + reported_delay_min + data_age_min
+    r_conn = handle_api_request(
+        _ev(
+            "GET",
+            "/api/route",
+            qs={
+                "origin": "VIDP",
+                "dest": "VISR",
+                "layover_min": "90",
+                "reported_delay_min": "60",
+                "data_age_min": "75",
+            },
+        ),
+        store=store,
+        aws_suite=suite,
+    )
+    assert r_conn["statusCode"] == 200
+    body = json.loads(r_conn["body"])
+    assert body["connection"]["alert_action"] == "REBOOK_NOW"
+    assert body["connection"]["delay_source"] == "reported"
+    assert body["connection"]["patchy_update_buffer_min"] == 25
+
+    # /api/rail/connection honors reported_delay_min
+    rail_resp = handle_api_request(
+        _ev(
+            "POST",
+            "/api/rail/connection",
+            {
+                "origin": "VIDP",
+                "dest": "VISR",
+                "layover_min": 60,
+                "reported_delay_min": 45,
+                "data_age_min": 5,
+            },
+        ),
+        store=store,
+        aws_suite=suite,
+    )
+    assert rail_resp["statusCode"] == 200
+    rail_body = json.loads(rail_resp["body"])
+    assert rail_body["delay_source"] == "reported"
+    assert rail_body["reported_delay_min"] == 45
+    assert rail_body["alert_action"] == "WARN_EARLY"
+
+    # FOGGATE_AWS_REGION overrides AWS_REGION (e.g. Vercel's us-east-1 default)
+    monkeypatch.setenv("AWS_REGION", "us-east-1")
+    monkeypatch.setenv("FOGGATE_AWS_REGION", "ap-southeast-2")
+    health = handle_api_request(_ev("GET", "/api/health"), store=store)
+    assert health["statusCode"] == 200
+    assert json.loads(health["body"])["region"] == "ap-southeast-2"

@@ -14,6 +14,7 @@ from foggate.icao_parser import (
     AIRPORTS,
     build_bilingual_plain_text,
     build_bilingual_ssml,
+    evaluate_flight_connection,
     evaluate_passenger_verdict,
     evaluate_rail_connection,
     evaluate_route_verdict,
@@ -227,3 +228,63 @@ def test_evaluate_rail_connection_fog_mode() -> None:
     assert tight["connection_status"] == "AT_RISK"
     assert tight["should_alert"] is True
     assert tight["speed_cap_kmh"] == 75
+    assert tight["alert_action"] == "WARN_EARLY"
+
+    # Reported Leg-1 delay overrides clear fog delay
+    reported_late = evaluate_rail_connection(
+        del_clear, lko_clear, scheduled_layover_min=60, data_age_min=5, reported_delay_min=45
+    )
+    assert reported_late["fog_delay_min"] == 0
+    assert reported_late["reported_delay_min"] == 45
+    assert reported_late["estimated_delay_min"] == 45
+    assert reported_late["delay_source"] == "reported"
+    assert reported_late["effective_margin_min"] == -2
+    assert reported_late["alert_action"] == "REBOOK_NOW"
+    assert "reported delay" in reported_late["alert_decision_reason"]
+
+    # Patchy freshness flips a borderline safe transfer into WARN_EARLY / REBOOK_NOW
+    live_ok = evaluate_rail_connection(del_clear, lko_clear, scheduled_layover_min=35, data_age_min=5)
+    patchy_warn = evaluate_rail_connection(del_clear, lko_clear, scheduled_layover_min=35, data_age_min=75)
+    assert live_ok["alert_action"] == "HOLD_SILENT"
+    assert patchy_warn["alert_action"] == "REBOOK_NOW"
+    assert patchy_warn["patchy_update_buffer_min"] == 25
+
+
+def test_evaluate_flight_connection_and_route_layover() -> None:
+    del_clear = _make_snap("VIDP", 2200, "NORMAL")
+    sxr_clear = _make_snap("VISR", 2000, "NORMAL")
+    del_fog = _make_snap("VIDP", 50, "CAT_IIIB")
+    sxr_haze = _make_snap("VISR", 400, "CAT_I")
+
+    # Clear weather, generous layover -> HOLD_SILENT
+    safe = evaluate_flight_connection(del_clear, sxr_clear, layover_min=90, data_age_min=5)
+    assert safe["connection_status"] == "SAFE"
+    assert safe["alert_action"] == "HOLD_SILENT"
+    assert safe["terminal_transfer_min"] == 30
+    assert safe["effective_margin_min"] == 55
+    assert safe["delay_source"] == "none"
+
+    # Reported Leg-1 delay on clear day -> WARN_EARLY / REBOOK_NOW
+    late = evaluate_flight_connection(
+        del_clear, sxr_clear, layover_min=90, reported_delay_min=60, data_age_min=75
+    )
+    assert late["delay_source"] == "reported"
+    assert late["estimated_delay_min"] == 60
+    assert late["patchy_update_buffer_min"] == 25
+    assert late["effective_margin_min"] == -25
+    assert late["alert_action"] == "REBOOK_NOW"
+    assert "reported delay" in late["alert_decision_reason"]
+
+    # Fog ground hold at origin triggers connection risk
+    fog_conn = evaluate_flight_connection(del_fog, sxr_haze, layover_min=90, data_age_min=5)
+    assert fog_conn["fog_delay_min"] == 90
+    assert fog_conn["connection_status"] == "LIKELY_MISSED"
+    assert fog_conn["alert_action"] == "REBOOK_NOW"
+
+    # evaluate_route_verdict omits connection when layover_min is None and includes it when set
+    plain = evaluate_route_verdict(del_clear, sxr_clear)
+    assert "connection" not in plain
+    with_layover = evaluate_route_verdict(del_clear, sxr_clear, layover_min=90, reported_delay_min=45, data_age_min=5)
+    assert with_layover["connection"]["scheduled_layover_min"] == 90
+    assert with_layover["connection"]["reported_delay_min"] == 45
+    assert with_layover["connection"]["alert_action"] == "WARN_EARLY"

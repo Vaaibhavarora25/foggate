@@ -15,6 +15,11 @@ AIRPORTS: dict[str, dict[str, Any]] = {
         "lon": 77.1000,
         "max_cat": "CAT-IIIB",
         "min_rvr_m": 50,
+        "min_transfer_min": 45,
+        "backup_flights": [
+            "Next DEL wave +2h (IndiGo / Air India, ref)",
+            "Afternoon clear bank +4h (ref)",
+        ],
     },
     "VICG": {
         "icao": "VICG",
@@ -25,6 +30,11 @@ AIRPORTS: dict[str, dict[str, Any]] = {
         "lon": 76.7885,
         "max_cat": "CAT-II",
         "min_rvr_m": 300,
+        "min_transfer_min": 25,
+        "backup_flights": [
+            "Next IXC wave +2.5h (ref)",
+            "Midday bank +4h (ref)",
+        ],
     },
     "VIAR": {
         "icao": "VIAR",
@@ -35,6 +45,11 @@ AIRPORTS: dict[str, dict[str, Any]] = {
         "lon": 74.7973,
         "max_cat": "CAT-IIIB",
         "min_rvr_m": 50,
+        "min_transfer_min": 25,
+        "backup_flights": [
+            "Next ATQ wave +2.5h (ref)",
+            "Evening bank +5h (ref)",
+        ],
     },
     "VILK": {
         "icao": "VILK",
@@ -45,6 +60,11 @@ AIRPORTS: dict[str, dict[str, Any]] = {
         "lon": 80.8893,
         "max_cat": "CAT-IIIB",
         "min_rvr_m": 50,
+        "min_transfer_min": 30,
+        "backup_flights": [
+            "Next LKO wave +2h (ref)",
+            "Afternoon clear slot +4h (ref)",
+        ],
     },
     "VIJP": {
         "icao": "VIJP",
@@ -55,6 +75,11 @@ AIRPORTS: dict[str, dict[str, Any]] = {
         "lon": 75.8122,
         "max_cat": "CAT-III",
         "min_rvr_m": 175,
+        "min_transfer_min": 25,
+        "backup_flights": [
+            "Next JAI wave +2h (ref)",
+            "Late afternoon bank +4h (ref)",
+        ],
     },
     "VISR": {
         "icao": "VISR",
@@ -65,6 +90,11 @@ AIRPORTS: dict[str, dict[str, Any]] = {
         "lon": 74.7742,
         "max_cat": "CAT-I",
         "min_rvr_m": 550,
+        "min_transfer_min": 30,
+        "backup_flights": [
+            "Next SXR midday wave +2h (ref)",
+            "Afternoon slot +3.5h (ref)",
+        ],
     },
 }
 
@@ -305,10 +335,147 @@ def _snapshot_verdict(snap: dict[str, Any], aircraft_tier: str) -> dict[str, Any
     )
 
 
+def evaluate_flight_connection(
+    origin_snap: dict[str, Any],
+    dest_snap: dict[str, Any],
+    aircraft_tier: str = "CAT3B_JET",
+    layover_min: int = 90,
+    reported_delay_min: int = 0,
+    data_age_min: int = 15,
+) -> dict[str, Any]:
+    """Evaluate a connecting flight layover at the destination hub under fog holds and patchy updates."""
+    orig_v = _snapshot_verdict(origin_snap, aircraft_tier)
+    dest_v = _snapshot_verdict(dest_snap, aircraft_tier)
+
+    orig_icao = str(origin_snap.get("icao", ""))
+    dest_icao = str(dest_snap.get("icao", ""))
+    orig_meta = AIRPORTS.get(orig_icao, {})
+    dest_meta = AIRPORTS.get(dest_icao, {})
+    orig_iata = str(origin_snap.get("iata") or orig_meta.get("iata", orig_icao))
+    dest_iata = str(dest_snap.get("iata") or dest_meta.get("iata", dest_icao))
+    dest_city = str(dest_snap.get("city") or dest_meta.get("city", dest_icao))
+
+    orig_vis = int(origin_snap.get("effective_rvr_m", orig_v.get("current_rvr_m", 5000)))
+    dest_vis = int(dest_snap.get("effective_rvr_m", dest_v.get("current_rvr_m", 5000)))
+    orig_req = int(orig_v.get("required_rvr_m", 50))
+    dest_req = int(dest_v.get("required_rvr_m", 50))
+    effective_vis_m = min(orig_vis, dest_vis)
+
+    below_min = orig_vis < orig_req or dest_vis < dest_req or orig_vis <= 120 or dest_vis <= 120
+    if below_min:
+        fog_delay_min = 90
+        delay_reason = "Below-minimum fog ground hold"
+    elif effective_vis_m < 800:
+        fog_delay_min = 40
+        delay_reason = "Low-visibility spacing queues"
+    else:
+        fog_delay_min = 0
+        delay_reason = "Normal runway spacing"
+
+    reported = max(0, min(240, int(reported_delay_min)))
+    estimated_delay_min = max(fog_delay_min, reported)
+    if reported > fog_delay_min:
+        delay_source = "reported"
+        delay_label = "reported delay"
+    elif fog_delay_min > 0:
+        delay_source = "fog"
+        delay_label = "fog delay"
+    else:
+        delay_source = "none"
+        delay_label = "fog delay"
+
+    layover = max(20, min(360, int(layover_min)))
+    age = max(0, min(180, int(data_age_min)))
+    terminal_transfer_min = int(dest_meta.get("min_transfer_min", 35))
+    patchy_update_buffer_min = min(25, max(5, int(age // 3)))
+    effective_margin_min = layover - estimated_delay_min - terminal_transfer_min - patchy_update_buffer_min
+    backup_flights = list(dest_meta.get("backup_flights") or [])
+    backup_str = " · ".join(backup_flights[:2]) if backup_flights else f"Next {dest_iata} wave (+2h, ref)"
+
+    if age >= 60:
+        alert_confidence = "LOW (STALE FEED)"
+    elif age >= 20:
+        alert_confidence = "MEDIUM"
+    else:
+        alert_confidence = "HIGH (LIVE FEED)"
+
+    alert_decision_reason = (
+        f"{layover}m layover - {estimated_delay_min}m {delay_label} - "
+        f"{terminal_transfer_min}m {dest_iata} gate walk - "
+        f"{patchy_update_buffer_min}m update buffer = {effective_margin_min:+d}m margin"
+    )
+
+    if effective_margin_min < 0:
+        connection_status = "LIKELY_MISSED"
+        should_alert = True
+        alert_action = "REBOOK_NOW"
+        alert_policy_summary = (
+            f"Fire alert ({alert_action}): margin {effective_margin_min:+d}m after "
+            f"{patchy_update_buffer_min}m uncertainty buffer ({alert_confidence})."
+        )
+        headline = f"Connection at risk - Leg 1 delayed ~{estimated_delay_min} min."
+        advice = f"{delay_reason}. Backups at {dest_iata} ({terminal_transfer_min}m transfer): {backup_str}."
+    elif effective_margin_min < 15:
+        connection_status = "AT_RISK"
+        should_alert = True
+        alert_action = "WARN_EARLY"
+        alert_policy_summary = (
+            f"Fire warning ({alert_action}): tight {effective_margin_min:+d}m margin under "
+            f"{patchy_update_buffer_min}m uncertainty buffer ({alert_confidence})."
+        )
+        headline = f"Tight layover - only {effective_margin_min} min margin left."
+        advice = f"{delay_reason}. Backups at {dest_iata} ({terminal_transfer_min}m transfer): {backup_str}."
+    else:
+        connection_status = "SAFE"
+        should_alert = False
+        alert_action = "HOLD_SILENT"
+        alert_policy_summary = (
+            f"Stay silent ({alert_action}): {effective_margin_min:+d}m margin clears "
+            f"15m threshold ({alert_confidence})."
+        )
+        headline = f"Connecting flight via {dest_iata} looks safe."
+        advice = (
+            f"{orig_iata} -> {dest_iata} ({_fmt_vis_short(effective_vis_m)}). "
+            f"{delay_reason} leaves {effective_margin_min} min buffer at {dest_city}."
+        )
+
+    return {
+        "mode": "flight_connection",
+        "origin_icao": orig_icao,
+        "dest_icao": dest_icao,
+        "origin_iata": orig_iata,
+        "dest_iata": dest_iata,
+        "transfer_iata": dest_iata,
+        "transfer_city": dest_city,
+        "effective_vis_m": effective_vis_m,
+        "fog_delay_min": fog_delay_min,
+        "reported_delay_min": reported,
+        "estimated_delay_min": estimated_delay_min,
+        "delay_source": delay_source,
+        "scheduled_layover_min": layover,
+        "terminal_transfer_min": terminal_transfer_min,
+        "data_age_min": age,
+        "patchy_update_buffer_min": patchy_update_buffer_min,
+        "effective_margin_min": effective_margin_min,
+        "connection_status": connection_status,
+        "should_alert": should_alert,
+        "alert_action": alert_action,
+        "alert_confidence": alert_confidence,
+        "alert_policy_summary": alert_policy_summary,
+        "alert_decision_reason": alert_decision_reason,
+        "backup_flights": backup_flights,
+        "headline": headline,
+        "advice": advice,
+    }
+
+
 def evaluate_route_verdict(
     origin_snap: dict[str, Any],
     dest_snap: dict[str, Any],
     aircraft_tier: str = "CAT3B_JET",
+    layover_min: int | None = None,
+    reported_delay_min: int = 0,
+    data_age_min: int = 15,
 ) -> dict[str, Any]:
     """Compute worst-case corridor verdict across Origin and Destination runways."""
     orig_v = _snapshot_verdict(origin_snap, aircraft_tier)
@@ -391,7 +558,7 @@ def evaluate_route_verdict(
                 f"{dest_city} is at {_fmt_vis_short(dest_rvr)} under low-visibility procedures."
             )
 
-    return {
+    result: dict[str, Any] = {
         "verdict": verdict,
         "aircraft_tier": aircraft_tier,
         "bottleneck": bottleneck,
@@ -418,6 +585,16 @@ def evaluate_route_verdict(
             "verdict": str(dest_v.get("verdict", "ON_TIME")),
         },
     }
+    if layover_min is not None:
+        result["connection"] = evaluate_flight_connection(
+            origin_snap,
+            dest_snap,
+            aircraft_tier=aircraft_tier,
+            layover_min=layover_min,
+            reported_delay_min=reported_delay_min,
+            data_age_min=data_age_min,
+        )
+    return result
 
 
 RAIL_STATIONS: dict[str, dict[str, Any]] = {
@@ -687,6 +864,7 @@ def evaluate_rail_connection(
     dest_snap: dict[str, Any] | None = None,
     scheduled_layover_min: int = 45,
     data_age_min: int = 15,
+    reported_delay_min: int = 0,
 ) -> dict[str, Any]:
     """Evaluate two-leg rail connection risk under winter fog speed caps and patchy updates."""
     orig_rail = _resolve_rail_meta(origin_snap) or RAIL_HUBS["NDLS"]
@@ -700,16 +878,30 @@ def evaluate_rail_connection(
 
     if effective_vis_m >= 800:
         speed_cap_kmh = 110
-        estimated_delay_min = 0
+        fog_delay_min = 0
         speed_reason = "Normal express speed"
     elif effective_vis_m >= 200:
         speed_cap_kmh = 75
-        estimated_delay_min = 40
+        fog_delay_min = 40
         speed_reason = "Fog caution speed cap (75 km/h)"
     else:
         speed_cap_kmh = 50
-        estimated_delay_min = 110
+        fog_delay_min = 110
         speed_reason = "Dense fog speed cap (50 km/h) + signal holds"
+
+    reported = max(0, min(240, int(reported_delay_min)))
+    estimated_delay_min = max(fog_delay_min, reported)
+    if reported > fog_delay_min:
+        delay_source = "reported"
+        delay_label = "reported delay"
+        if fog_delay_min == 0:
+            speed_reason = f"Leg 1 running {reported}m late"
+    elif fog_delay_min > 0:
+        delay_source = "fog"
+        delay_label = "fog delay"
+    else:
+        delay_source = "none"
+        delay_label = "fog delay"
 
     layover = max(15, min(240, int(scheduled_layover_min)))
     age = max(0, min(180, int(data_age_min)))
@@ -731,7 +923,7 @@ def evaluate_rail_connection(
         else orig_rail["station_code"]
     )
     alert_decision_reason = (
-        f"{layover}m transfer - {estimated_delay_min}m fog delay - "
+        f"{layover}m transfer - {estimated_delay_min}m {delay_label} - "
         f"{platform_transfer_min}m {transfer_code} walk - "
         f"{patchy_update_buffer_min}m update buffer = {effective_margin_min:+d}m margin"
     )
@@ -796,6 +988,9 @@ def evaluate_rail_connection(
         "platforms": platforms,
         "effective_vis_m": effective_vis_m,
         "speed_cap_kmh": speed_cap_kmh,
+        "fog_delay_min": fog_delay_min,
+        "reported_delay_min": reported,
+        "delay_source": delay_source,
         "estimated_delay_min": estimated_delay_min,
         "scheduled_layover_min": layover,
         "platform_transfer_min": platform_transfer_min,

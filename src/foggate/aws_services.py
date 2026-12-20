@@ -107,7 +107,11 @@ class AwsServiceSuite:
         alert_queue_url: str | None = None,
         sfn_arn: str | None = None,
     ) -> None:
-        self.region_name = region_name or os.environ.get("AWS_REGION", "ap-southeast-2")
+        self.region_name = (
+            region_name
+            or os.environ.get("FOGGATE_AWS_REGION")
+            or os.environ.get("AWS_REGION", "ap-southeast-2")
+        )
         self.bucket_name = bucket_name if bucket_name is not None else os.environ.get("FOGGATE_BUCKET", "")
         self.ingest_queue_url = (
             ingest_queue_url if ingest_queue_url is not None else os.environ.get("FOGGATE_INGEST_QUEUE_URL", "")

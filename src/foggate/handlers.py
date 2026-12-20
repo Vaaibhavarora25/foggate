@@ -320,6 +320,10 @@ def handle_api_request(
             data_age_min = int(params.get("data_age_min", 15))
         except (TypeError, ValueError):
             data_age_min = 15
+        try:
+            reported_delay_min = int(params.get("reported_delay_min", 0))
+        except (TypeError, ValueError):
+            reported_delay_min = 0
 
         valid_origin = origin_code in AIRPORTS or origin_code in RAIL_HUBS
         valid_dest = (not dest_code) or (dest_code in AIRPORTS) or (dest_code in RAIL_HUBS)
@@ -361,6 +365,7 @@ def handle_api_request(
             dest_snap,
             scheduled_layover_min=layover_min,
             data_age_min=data_age_min,
+            reported_delay_min=reported_delay_min,
         )
         res["reference_stations_count"] = len(RAIL_HUBS)
         return _json_resp(200, res)
@@ -390,7 +395,34 @@ def handle_api_request(
         dest_snap = store.get_airport(dest_icao)
         if not orig_snap or not dest_snap:
             return _json_resp(404, {"error": "route_data_unavailable"})
-        return _json_resp(200, evaluate_route_verdict(orig_snap, dest_snap, aircraft_tier=tier))
+        raw_layover = qs.get("layover_min", "").strip()
+        layover_min: int | None = None
+        if raw_layover:
+            try:
+                parsed_layover = int(raw_layover)
+                if parsed_layover > 0:
+                    layover_min = parsed_layover
+            except ValueError:
+                layover_min = None
+        try:
+            reported_delay_min = int(qs.get("reported_delay_min", 0) or 0)
+        except ValueError:
+            reported_delay_min = 0
+        try:
+            data_age_min = int(qs.get("data_age_min", 15) or 15)
+        except ValueError:
+            data_age_min = 15
+        return _json_resp(
+            200,
+            evaluate_route_verdict(
+                orig_snap,
+                dest_snap,
+                aircraft_tier=tier,
+                layover_min=layover_min,
+                reported_delay_min=reported_delay_min,
+                data_age_min=data_age_min,
+            ),
+        )
 
     if method == "GET" and path == "/api/watches":
         qs = _query_params(event)

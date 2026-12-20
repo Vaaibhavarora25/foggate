@@ -12,6 +12,8 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+os.environ.setdefault("FOGGATE_AWS_REGION", "ap-southeast-2")
+
 from foggate.handlers import handle_api_request
 from foggate.store import LocalFogStore
 
