@@ -117,6 +117,7 @@
     .city-pill {
       appearance: none;
       border: 1px solid transparent;
+      border-bottom: 2px solid transparent;
       background: transparent;
       color: var(--text-secondary);
       font-family: var(--font-sans);
@@ -127,6 +128,18 @@
       cursor: pointer;
       white-space: nowrap;
       transition: all 0.14s ease;
+    }
+
+    .city-pill.status-fog {
+      border-bottom-color: #ef4444;
+    }
+
+    .city-pill.status-haze {
+      border-bottom-color: #f59e0b;
+    }
+
+    .city-pill.status-clear {
+      border-bottom-color: rgba(148, 163, 184, 0.32);
     }
 
     .city-pill:hover {
@@ -222,8 +235,161 @@
       transition: background 0.6s ease, border-color 0.45s ease;
     }
 
+    .hero-window-card.sky-night {
+      background: linear-gradient(180deg, #091326 0%, #142848 100%);
+    }
+
+    .hero-window-card.sky-dawn {
+      background: linear-gradient(180deg, #1b2848 0%, #3a4f78 100%);
+    }
+
     .hero-window-card.sky-morning {
-      background: linear-gradient(180deg, #173054 0%, #294b7a 100%);
+      background: linear-gradient(180deg, #173054 0%, #2b5080 100%);
+    }
+
+    .hero-window-card.sky-day {
+      background: linear-gradient(180deg, #1d3c66 0%, #335c8f 100%);
+    }
+
+    .hero-window-card.sky-dusk {
+      background: linear-gradient(180deg, #13213d 0%, #2c3d63 100%);
+    }
+
+    .hero-meta-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .hero-actions-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hero-action-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(11, 22, 40, 0.72);
+      backdrop-filter: blur(8px);
+      color: var(--text-bright);
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 0.78rem;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .hero-action-btn:hover {
+      border-color: var(--ice-blue);
+      background: rgba(19, 34, 58, 0.92);
+    }
+
+    .rvr-ruler {
+      margin-top: 16px;
+      max-width: 540px;
+      padding: 10px 14px;
+      background: rgba(11, 22, 40, 0.68);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 11px;
+    }
+
+    .rvr-ruler-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      letter-spacing: 0.04em;
+    }
+
+    .rvr-ruler-head strong {
+      color: var(--text-bright);
+      font-weight: 600;
+      letter-spacing: 0;
+    }
+
+    .rvr-track {
+      position: relative;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(148, 163, 184, 0.18);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+
+    .rvr-min-zone {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      border-radius: 2px 0 0 2px;
+      background: rgba(239, 68, 68, 0.34);
+      transition: width 0.28s ease;
+    }
+
+    .rvr-min-bracket {
+      position: absolute;
+      top: -3px;
+      width: 2px;
+      height: 10px;
+      background: #f59e0b;
+      transform: translateX(-1px);
+      transition: left 0.28s ease;
+    }
+
+    .rvr-live-pin {
+      position: absolute;
+      top: -5px;
+      width: 2px;
+      height: 14px;
+      background: #38bdf8;
+      transform: translateX(-1px);
+      transition: left 0.32s ease;
+    }
+
+    .rvr-ticks {
+      position: relative;
+      height: 15px;
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.63rem;
+      color: var(--text-secondary);
+    }
+
+    .rvr-ticks span {
+      position: absolute;
+      top: 0;
+      white-space: nowrap;
+      transform: translateX(-50%);
+    }
+
+    .swap-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: rgba(11, 22, 40, 0.85);
+      color: var(--ice-blue);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .swap-btn:hover {
+      border-color: var(--ice-blue);
+      background: var(--card-hover);
     }
 
     .window-illustration {
@@ -1108,13 +1274,39 @@
               <span id="heroAdvice">Visibility is 2.3 km across Delhi airport. Takeoffs and landings are running smoothly.</span>
             </p>
 
-            <!-- 4. One Clean Relaxed Inline Stat Strip -->
-            <div class="inline-stat-strip" aria-label="Current runway weather">
-              <span class="inline-stat-item"><span id="metric-vis"><span id="metricVis">2.3 km</span></span> visibility</span>
-              <span class="inline-stat-sep">&middot;</span>
-              <span class="inline-stat-item"><span id="metric-temp"><span id="metricTemp">11 C</span></span></span>
-              <span class="inline-stat-sep">&middot;</span>
-              <span class="inline-stat-item"><span id="metric-wind"><span id="metricWind">5 kt</span></span> wind</span>
+            <!-- 4. One Clean Relaxed Inline Stat Strip + Hero Actions -->
+            <div class="hero-meta-row">
+              <div class="inline-stat-strip" aria-label="Current runway weather">
+                <span class="inline-stat-item"><span id="metric-vis"><span id="metricVis">2.3 km</span></span> visibility</span>
+                <span class="inline-stat-sep">&middot;</span>
+                <span class="inline-stat-item"><span id="metric-temp"><span id="metricTemp">11 C</span></span></span>
+                <span class="inline-stat-sep">&middot;</span>
+                <span class="inline-stat-item"><span id="metric-wind"><span id="metricWind">5 kt</span></span> wind</span>
+              </div>
+
+              <div class="hero-actions-row">
+                <button type="button" class="hero-action-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Voice Briefing</span></button>
+                <button type="button" class="hero-action-btn" id="btn-copy-family">Copy Family Update</button>
+              </div>
+            </div>
+
+            <!-- Blueprint Runway Minimums Ruler (zero glowing dots) -->
+            <div class="rvr-ruler" id="rvr-ruler" aria-label="Runway minimums scale">
+              <div class="rvr-ruler-head">
+                <span>RUNWAY MINIMUMS SCALE</span>
+                <strong id="rvr-ruler-readout">Live 2.3 km vs 50 m Jet min</strong>
+              </div>
+              <div class="rvr-track">
+                <div class="rvr-min-zone" id="rvr-min-zone" style="width: 5%;"></div>
+                <div class="rvr-min-bracket" id="rvr-min-bracket" style="left: 5%;"></div>
+                <div class="rvr-live-pin" id="rvr-live-pin" style="left: 100%;"></div>
+              </div>
+              <div class="rvr-ticks">
+                <span style="left: 8%;">50m IIIB</span>
+                <span style="left: 30%;">300m II</span>
+                <span style="left: 55%;">550m I</span>
+                <span style="left: 84%;">800m+ Clear</span>
+              </div>
             </div>
 
             <!-- Null-safe hidden notes for JS compatibility -->
@@ -1209,12 +1401,14 @@
               <rect x="274" y="44" width="10" height="1" fill="#cbd5e1"/>
               <rect x="298" y="44" width="10" height="1" fill="#cbd5e1"/>
               <!-- Crisp Pixel Runway Edge Markers (No Glow) -->
-              <rect x="48" y="42" width="2" height="1" fill="#fbbf24"/>
-              <rect x="96" y="42" width="2" height="1" fill="#fbbf24"/>
-              <rect x="144" y="42" width="2" height="1" fill="#fbbf24"/>
-              <rect x="192" y="42" width="2" height="1" fill="#fbbf24"/>
-              <rect x="240" y="42" width="2" height="1" fill="#fbbf24"/>
-              <rect x="288" y="42" width="2" height="1" fill="#fbbf24"/>
+              <g id="pixelRunwayMarkers" style="transition: opacity 0.4s ease;">
+                <rect x="48" y="42" width="2" height="1" fill="#fbbf24"/>
+                <rect x="96" y="42" width="2" height="1" fill="#fbbf24"/>
+                <rect x="144" y="42" width="2" height="1" fill="#fbbf24"/>
+                <rect x="192" y="42" width="2" height="1" fill="#fbbf24"/>
+                <rect x="240" y="42" width="2" height="1" fill="#fbbf24"/>
+                <rect x="288" y="42" width="2" height="1" fill="#fbbf24"/>
+              </g>
 
               <!-- Crisp Pixel-Art Commercial Jet Parked/Ready on Runway -->
               <rect x="182" y="32" width="44" height="6" fill="#e2e8f0"/>
@@ -1278,13 +1472,12 @@
               <option value="VISR">To: Srinagar (SXR)</option>
             </select>
 
+            <button type="button" class="swap-btn" id="btn-swap-route" style="display:none;">Swap</button>
+
             <div class="plane-pills" aria-label="Aircraft type">
               <button type="button" class="plane-pill active" id="plane-jet"><span id="tierJet">Regular Flight</span></button>
               <button type="button" class="plane-pill" id="plane-regional"><span id="tierRegional">Small Plane</span></button>
             </div>
-
-            <button type="button" class="voice-toggle-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Voice Briefing</span></button>
-            <button type="button" class="voice-toggle-btn" id="btn-copy-family">Copy Family Update</button>
           </div>
         </div>
 
@@ -1939,11 +2132,94 @@
       });
     }
 
+    function updateRvrRuler(visM, reqMin, labelPrefix) {
+      const clampedVis = Math.max(0, Math.min(1000, Number(visM || 0)));
+      const clampedMin = Math.max(0, Math.min(1000, Number(reqMin || 50)));
+      const livePct = Math.max(2, Math.min(100, (clampedVis / 1000) * 100));
+      const minPct = Math.max(2, Math.min(95, (clampedMin / 1000) * 100));
+
+      const zone = document.getElementById('rvr-min-zone');
+      const bracket = document.getElementById('rvr-min-bracket');
+      const pin = document.getElementById('rvr-live-pin');
+      if (zone) zone.style.width = minPct.toFixed(1) + '%';
+      if (bracket) bracket.style.left = minPct.toFixed(1) + '%';
+      if (pin) pin.style.left = livePct.toFixed(1) + '%';
+
+      const planeLabel = state.planeMode === 'regional' ? 'Small Plane' : 'Jet';
+      setElText(
+        'rvr-ruler-readout',
+        labelPrefix + ' ' + formatVisHuman(visM) + ' vs ' + reqMin + ' m ' + planeLabel + ' min'
+      );
+    }
+
+    function updateCityPillStatuses() {
+      document.querySelectorAll('.city-pill').forEach((btn) => {
+        btn.classList.remove('status-fog', 'status-haze', 'status-clear');
+        const ap = state.airportsByIcao[btn.dataset.icao];
+        if (!ap) return;
+        const v = Number(ap.effective_rvr_m || 0);
+        if (v < 200) btn.classList.add('status-fog');
+        else if (v < 800) btn.classList.add('status-haze');
+        else btn.classList.add('status-clear');
+      });
+    }
+
+    function getIstHourForSlot(d, dest, idx) {
+      const burnoff = Array.isArray(d.hourly_burnoff) ? d.hourly_burnoff : [];
+      if (idx > 0 && burnoff[idx] && burnoff[idx].time_utc) {
+        const raw = String(burnoff[idx].time_utc);
+        const dt = new Date(raw.includes('T') ? (raw.endsWith('Z') ? raw : raw + 'Z') : raw);
+        if (!isNaN(dt.getTime())) {
+          const hh = dt.toLocaleString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            hour: '2-digit',
+            hour12: false
+          });
+          return parseInt(hh, 10) % 24;
+        }
+      }
+      if (idx === 0 && (d.is_replay === true || (dest && dest.is_replay === true))) {
+        return 5;
+      }
+      const nowHh = new Date().toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        hour12: false
+      });
+      return parseInt(nowHh, 10) % 24;
+    }
+
+    function applySkyForTime(hourIst, visM) {
+      const heroCard = document.getElementById('heroWindowCard');
+      if (heroCard) {
+        heroCard.classList.remove('sky-night', 'sky-dawn', 'sky-morning', 'sky-day', 'sky-dusk');
+        if (hourIst >= 20 || hourIst <= 4) heroCard.classList.add('sky-night');
+        else if (hourIst <= 6) heroCard.classList.add('sky-dawn');
+        else if (hourIst <= 9) heroCard.classList.add('sky-morning');
+        else if (hourIst <= 17) heroCard.classList.add('sky-day');
+        else heroCard.classList.add('sky-dusk');
+      }
+
+      const nightSky = document.getElementById('pixelNightSky');
+      if (nightSky) {
+        nightSky.style.opacity = (hourIst >= 8 && hourIst <= 17) ? '0' : ((hourIst >= 6 && hourIst <= 7) ? '0.45' : '1');
+      }
+
+      const markers = document.getElementById('pixelRunwayMarkers');
+      if (markers) {
+        const bright = (hourIst >= 18 || hourIst <= 7 || Number(visM) < 800);
+        markers.style.opacity = bright ? '1' : '0.35';
+      }
+    }
+
     function renderHero() {
       const d = state.airportData;
       if (!d) return;
 
       const dest = getActiveDest();
+      const swapBtn = document.getElementById('btn-swap-route');
+      if (swapBtn) swapBtn.style.display = dest ? 'inline-block' : 'none';
+
       const burnoff = Array.isArray(d.hourly_burnoff) ? d.hourly_burnoff : [];
       const idx = state.scrubIndex;
       const isFutureSlot = idx > 0 && burnoff[idx];
@@ -1960,11 +2236,8 @@
       const reqMin = getAirportReqMin(d);
       const destReqMin = dest ? getAirportReqMin(dest) : reqMin;
 
-      // Sky background transition: +6h / +9h shifts to crisp cold winter morning slate-blue
-      const heroCard = document.getElementById('heroWindowCard');
-      if (heroCard) {
-        heroCard.classList.toggle('sky-morning', idx >= 6);
-      }
+      // Sync pixel-art sky palette, stars/moon, and runway markers to IST hour of active window
+      applySkyForTime(getIstHourForSlot(d, dest, idx), visM);
 
       const labelCity = CITY_LABELS[d.icao] || ((d.city || d.icao) + ' Airport');
       const kickerText = dest
@@ -2079,6 +2352,16 @@
 
       renderWindowCards(d, reqMin);
 
+      // Update Blueprint Runway Minimums Ruler
+      if (dest) {
+        const useOrig = origVisM <= destVisM;
+        const rulerIata = useOrig ? d.iata : dest.iata;
+        const rulerReq = useOrig ? reqMin : destReqMin;
+        updateRvrRuler(visM, rulerReq, 'Bottleneck ' + rulerIata);
+      } else {
+        updateRvrRuler(visM, reqMin, isFutureSlot ? 'Forecast' : 'Live');
+      }
+
       // Exact IST Cab Wake-Up Advisory
       const cabAdv = computeCabAdvisory(d, dest, reqMin, destReqMin);
       const leadNote = document.getElementById('leadtime-note');
@@ -2087,11 +2370,19 @@
         leadNote.classList.toggle('advisory-active', cabAdv.active);
       }
 
-      // Replay Banner
+      // Replay Banner (shows if origin OR destination is in Jan '24 replay mode)
       const replayBanner = document.getElementById('replay-banner');
       if (replayBanner) {
-        if (d.is_replay === true) {
+        const origReplay = d.is_replay === true;
+        const destReplay = Boolean(dest && dest.is_replay === true);
+        if (origReplay || destReplay) {
           replayBanner.classList.add('visible');
+          setElText(
+            'replayBanner',
+            destReplay && !origReplay
+              ? 'Viewing Jan 14, 2024 Delhi Blackout Replay as destination (' + d.iata + ' -> DEL)'
+              : 'Viewing Jan 14, 2024 Delhi Fog Blackout Replay'
+          );
         } else {
           replayBanner.classList.remove('visible');
         }
@@ -2215,6 +2506,7 @@
         (summary.airports || []).forEach((ap) => {
           if (ap && ap.icao) state.airportsByIcao[ap.icao] = ap;
         });
+        updateCityPillStatuses();
       }
     }
 
@@ -2231,6 +2523,7 @@
         const detail = await res.json();
         state.airportData = detail;
         if (detail && detail.icao) state.airportsByIcao[detail.icao] = detail;
+        updateCityPillStatuses();
         renderHero();
       }
       await loadWatches();
@@ -2273,6 +2566,18 @@
         destSelectEl.addEventListener('change', () => {
           state.destIcao = destSelectEl.value || '';
           renderHero();
+        });
+      }
+
+      const swapRouteBtn = document.getElementById('btn-swap-route');
+      if (swapRouteBtn) {
+        swapRouteBtn.addEventListener('click', async () => {
+          if (!state.destIcao || state.destIcao === state.currentIcao) return;
+          const prevOrigin = state.currentIcao;
+          const newOrigin = state.destIcao;
+          state.destIcao = prevOrigin;
+          if (destSelectEl) destSelectEl.value = prevOrigin;
+          await loadAirportDetail(newOrigin);
         });
       }
 
@@ -2408,18 +2713,35 @@
               setElText('watchFeedback', 'Replay dispatched ' + dispatched + ' armed alert(s)' + pushNote);
             }
           }
-          await loadAirportDetail('VIDP');
+          if (state.currentIcao !== 'VIDP') {
+            state.destIcao = 'VIDP';
+            const sel = document.getElementById('dest-select');
+            if (sel) sel.value = 'VIDP';
+            updateCityPillStatuses();
+            renderHero();
+            await loadWatches();
+          } else {
+            await loadAirportDetail('VIDP');
+          }
         });
       }
 
       const returnLiveBtn = document.getElementById('btn-return-live');
       if (returnLiveBtn) {
         returnLiveBtn.addEventListener('click', async () => {
-          await fetch('/api/ingest', {
+          const dest = getActiveDest();
+          const targetIcao = (dest && dest.is_replay === true) ? 'VIDP' : state.currentIcao;
+          const ingRes = await fetch('/api/ingest', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ icao: state.currentIcao })
+            body: JSON.stringify({ icao: targetIcao })
           });
+          if (ingRes.ok) {
+            const ingData = await ingRes.json();
+            (ingData.airports || []).forEach((ap) => {
+              if (ap && ap.icao) state.airportsByIcao[ap.icao] = ap;
+            });
+          }
           await loadAirportDetail(state.currentIcao);
         });
       }
