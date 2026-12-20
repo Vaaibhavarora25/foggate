@@ -193,12 +193,14 @@ class LocalFogStore:
         passenger_contact: str,
         idempotency_key: str,
         dest_icao: str = "",
+        travel_mode: str = "flights",
     ) -> dict[str, Any]:
         watch_id = f"wch-{uuid.uuid4().hex[:10]}"
         watch = {
             "watch_id": watch_id,
             "icao": icao,
             "dest_icao": dest_icao.upper().strip(),
+            "travel_mode": "trains" if str(travel_mode).lower().startswith("train") else "flights",
             "flight_number": flight_number.upper().strip(),
             "aircraft_tier": aircraft_tier,
             "passenger_contact": passenger_contact.strip(),
@@ -398,6 +400,7 @@ class DynamoDBFogStore:
         passenger_contact: str,
         idempotency_key: str,
         dest_icao: str = "",
+        travel_mode: str = "flights",
     ) -> dict[str, Any]:
         from boto3.dynamodb.types import TypeSerializer
 
@@ -408,6 +411,7 @@ class DynamoDBFogStore:
             "watch_id": watch_id,
             "icao": icao,
             "dest_icao": dest_icao.upper().strip(),
+            "travel_mode": "trains" if str(travel_mode).lower().startswith("train") else "flights",
             "flight_number": flight_number.upper().strip(),
             "aircraft_tier": aircraft_tier,
             "passenger_contact": passenger_contact.strip(),

@@ -324,3 +324,56 @@ def test_rail_connection_endpoint() -> None:
     assert body["dest_station_code"] == "LKO"
     assert body["connection_status"] == "LIKELY_MISSED"
     assert body["should_alert"] is True
+
+
+def test_rail_watch_and_live_push_format(monkeypatch) -> None:
+    monkeypatch.delenv("FOGGATE_DISABLE_OUTBOUND_PUSH", raising=False)
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+
+    w = handle_api_request(
+        _ev(
+            "POST",
+            "/api/watches",
+            {
+                "icao": "VIDP",
+                "dest_icao": "VILK",
+                "travel_mode": "trains",
+                "flight_number": "12004",
+                "passenger_contact": "ntfy:rail-test",
+                "idempotency_key": "idem-rail-watch-1",
+            },
+        ),
+        store=store,
+        aws_suite=suite,
+    )
+    assert w["statusCode"] == 201
+    wb = json.loads(w["body"])
+    assert wb["travel_mode"] == "trains"
+
+    class _FakeResp:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    with patch("urllib.request.urlopen", return_value=_FakeResp()) as mock_open:
+        res = deliver_live_push(
+            {
+                "travel_mode": "trains",
+                "passenger_contact": "ntfy:rail-test",
+                "flight_number": "12004",
+                "icao": "VIDP",
+                "dest_icao": "VILK",
+                "effective_rvr_m": 120,
+                "is_replay": True,
+            }
+        )
+        assert res["delivered"] is True
+        req = mock_open.call_args[0][0]
+        assert "Rail Alert" in req.headers["Title"]
+        assert "NDLS->LKO" in req.headers["Title"]
+        assert b"50 km/h" in req.data

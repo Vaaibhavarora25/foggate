@@ -36,16 +36,32 @@ def deliver_live_push(payload: dict[str, Any], timeout_s: float = 4.0) -> dict[s
     flight = str(payload.get("flight_number") or "Flight").strip()
     orig = str(payload.get("icao") or "VIDP").upper()
     dest = str(payload.get("dest_icao") or "").upper()
-    route = f"{orig}->{dest}" if dest and dest != orig else orig
+    travel_mode = str(payload.get("travel_mode") or "flights").lower()
     rvr = int(payload.get("effective_rvr_m") or 0)
     cat = str(payload.get("cat_category") or "UNKNOWN").replace("_", "-")
     replay_tag = "[REPLAY] " if payload.get("is_replay") else ""
 
-    title = f"{replay_tag}FogGate Alert: {flight} ({route})"
-    body = (
-        f"{replay_tag}Runway visibility at {orig} dropped to {rvr} m ({cat}). "
-        f"Verify {flight} status before booking your cab."
-    )
+    if travel_mode.startswith("train"):
+        rail_map = {"VIDP": "NDLS", "VICG": "CDG", "VIAR": "ASR", "VILK": "LKO", "VIJP": "JP", "VISR": "JAT"}
+        r_orig = rail_map.get(orig, orig)
+        r_dest = rail_map.get(dest, dest)
+        route = f"{r_orig}->{r_dest}" if dest and dest != orig else r_orig
+        speed_cap = 110 if rvr >= 800 else (75 if rvr >= 200 else 50)
+        title = f"{replay_tag}FogGate Rail Alert: {flight} ({route})"
+        body = (
+            f"{replay_tag}Visibility along {route} dropped to {rvr} m (fog speed cap {speed_cap} km/h). "
+            f"Check {flight} transfer margin and platform time before leaving."
+        )
+        tags = "train,fog"
+    else:
+        route = f"{orig}->{dest}" if dest and dest != orig else orig
+        title = f"{replay_tag}FogGate Alert: {flight} ({route})"
+        body = (
+            f"{replay_tag}Runway visibility at {orig} dropped to {rvr} m ({cat}). "
+            f"Verify {flight} status before booking your cab."
+        )
+        tags = "airplane,fog"
+
     priority = "urgent" if rvr < 175 else "high"
     req = urllib.request.Request(
         url=f"https://ntfy.sh/{topic}",
@@ -54,7 +70,7 @@ def deliver_live_push(payload: dict[str, Any], timeout_s: float = 4.0) -> dict[s
         headers={
             "Title": title,
             "Priority": priority,
-            "Tags": "airplane,fog",
+            "Tags": tags,
             "Content-Type": "text/plain; charset=utf-8",
         },
     )

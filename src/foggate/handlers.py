@@ -354,6 +354,7 @@ def handle_api_request(
         if not idempotency_key:
             return _json_resp(400, {"error": "idempotency_key_required"})
 
+        travel_mode = "trains" if str(body.get("travel_mode") or "").lower().startswith("train") else "flights"
         try:
             watch = store.create_watch(
                 icao=icao,
@@ -362,6 +363,7 @@ def handle_api_request(
                 passenger_contact=passenger_contact,
                 idempotency_key=idempotency_key,
                 dest_icao=dest_icao,
+                travel_mode=travel_mode,
             )
             return _json_resp(201, watch)
         except DuplicateWatchError as exc:
@@ -495,6 +497,7 @@ def handle_sfn_dispatch(
             "watch_id": w["watch_id"],
             "icao": icao,
             "dest_icao": w.get("dest_icao", ""),
+            "travel_mode": w.get("travel_mode", "flights"),
             "flight_number": w["flight_number"],
             "aircraft_tier": w["aircraft_tier"],
             "passenger_contact": w["passenger_contact"],
