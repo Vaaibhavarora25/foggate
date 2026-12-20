@@ -359,21 +359,26 @@
       transition: left 0.32s ease;
     }
 
-    .rvr-ticks {
-      position: relative;
-      height: 15px;
-      margin-top: 6px;
-      font-family: var(--font-mono);
-      font-size: 0.63rem;
+    .rvr-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 7px;
+      font-family: var(--font-sans);
+      font-size: 0.7rem;
+      font-weight: 600;
       color: var(--text-secondary);
     }
 
-    .rvr-ticks span {
-      position: absolute;
-      top: 0;
-      white-space: nowrap;
-      transform: translateX(-50%);
+    .rvr-legend strong {
+      color: var(--text-bright);
+      font-weight: 700;
     }
+
+    .rvr-status-safe { color: #6ee7b7 !important; }
+    .rvr-status-tight { color: #fde68a !important; }
+    .rvr-status-unsafe { color: #fca5a5 !important; }
 
     .swap-btn {
       appearance: none;
@@ -525,10 +530,13 @@
     }
 
     .telemetry-cell-sub {
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
+      display: block;
+      font-family: var(--font-sans);
+      font-size: 0.67rem;
+      font-weight: 500;
       color: var(--text-secondary);
-      margin-left: 4px;
+      margin-left: 0;
+      margin-top: 2px;
     }
 
     .kicker-row {
@@ -1412,7 +1420,7 @@
         </nav>
 
         <div class="nav-actions">
-          <button type="button" class="pill-btn replay-btn" id="btn-replay">Replay Jan '24 Fog (50m)</button>
+          <button type="button" class="pill-btn replay-btn" id="btn-replay">Demo: Jan '24 Fog</button>
           <button type="button" id="btnReplay" style="display:none;"></button>
         </div>
       </header>
@@ -1452,49 +1460,50 @@
               </div>
             </div>
 
-            <!-- Right Column: Dark-Glass Runway Telemetry Card -->
-            <aside class="telemetry-card" id="heroTelemetryCard" aria-label="Live runway telemetry">
+            <!-- Right Column: Plain-English Flight Weather Summary Card -->
+            <aside class="telemetry-card" id="heroTelemetryCard" aria-label="Current flight weather summary">
               <div class="telemetry-top">
                 <div class="telemetry-rvr-group">
                   <span class="telemetry-rvr-big" id="metric-vis"><span id="metricVis">2.3 km</span></span>
-                  <span class="telemetry-rvr-unit">RVR</span>
+                  <span class="telemetry-rvr-unit">Runway Visibility</span>
                 </div>
-                <span class="telemetry-cat-pill" id="telemetryCatPill">NORMAL</span>
+                <span class="telemetry-cat-pill" id="telemetryCatPill">CLEAR</span>
               </div>
 
               <div class="telemetry-grid">
                 <div>
-                  <div class="telemetry-cell-label">TEMP / DEW GAP</div>
+                  <div class="telemetry-cell-label">WEATHER</div>
                   <div class="telemetry-cell-val">
-                    <span id="metric-temp"><span id="metricTemp">11 C</span></span>
-                    <span class="telemetry-cell-sub" id="telemetryDew">gap --</span>
+                    <span id="metric-temp"><span id="metricTemp">11°C</span></span>
+                    <span class="telemetry-cell-sub" id="telemetryDew">Low fog risk</span>
                   </div>
                 </div>
                 <div>
                   <div class="telemetry-cell-label">WIND</div>
-                  <div class="telemetry-cell-val"><span id="metric-wind"><span id="metricWind">5 kt</span></span></div>
+                  <div class="telemetry-cell-val">
+                    <span id="metric-wind"><span id="metricWind">9 km/h</span></span>
+                    <span class="telemetry-cell-sub" id="telemetryWindDesc">Calm</span>
+                  </div>
                 </div>
                 <div>
-                  <div class="telemetry-cell-label">CORRIDOR</div>
-                  <div class="telemetry-cell-val" id="telemetryRoute">DEL</div>
+                  <div class="telemetry-cell-label">ROUTE</div>
+                  <div class="telemetry-cell-val" id="telemetryRoute">Delhi</div>
                 </div>
               </div>
 
-              <div class="rvr-ruler" id="rvr-ruler" aria-label="Runway minimums scale">
+              <div class="rvr-ruler" id="rvr-ruler" aria-label="Takeoff clearance bar">
                 <div class="rvr-ruler-head">
-                  <span>RUNWAY MINIMUMS</span>
-                  <strong id="rvr-ruler-readout">Live 2.3 km vs 50 m Jet min</strong>
+                  <span>Takeoff clearance</span>
+                  <strong id="rvr-ruler-readout" class="rvr-status-safe">Safe - well above limit</strong>
                 </div>
                 <div class="rvr-track">
                   <div class="rvr-min-zone" id="rvr-min-zone" style="width: 5%;"></div>
                   <div class="rvr-min-bracket" id="rvr-min-bracket" style="left: 5%;"></div>
                   <div class="rvr-live-pin" id="rvr-live-pin" style="left: 100%;"></div>
                 </div>
-                <div class="rvr-ticks">
-                  <span style="left: 5%; transform: translateX(-18%);">50m IIIB</span>
-                  <span style="left: 30%;">300m II</span>
-                  <span style="left: 55%;">550m I</span>
-                  <span style="left: 80%;">800m+</span>
+                <div class="rvr-legend">
+                  <span id="rvr-limit-label">Plane needs: <strong>50 m</strong> (Regular)</span>
+                  <span id="rvr-now-label">Right now: <strong>2.3 km</strong></span>
                 </div>
               </div>
             </aside>
@@ -1727,7 +1736,7 @@
           </div>
         </div>
 
-        <div class="leadtime-note" id="leadtime-note">Live METAR RVR + solar burn-off spots fog holds 2-3 hrs before airline SMS.</div>
+        <div class="leadtime-note" id="leadtime-note">Tracks live airport visibility and sunrise burn-off to spot fog delays 2-3 hours before airline SMS.</div>
 
         <!-- 4 Horizontal Clickable Departure Window Cards -->
         <div class="window-cards-grid" id="windowCards" role="radiogroup" aria-label="Departure time window"></div>
@@ -1766,12 +1775,12 @@
                 <rect x="3" y="13" width="9" height="1" fill="#94a3b8"/>
               </svg>
               <div>
-                <div class="pass-eyebrow">BOARDING ALERT PASS // LIVE NTFY PUSH</div>
+                <div class="pass-eyebrow">MORNING WAKE-UP ALERT</div>
                 <h2 class="card-title">Morning Flight Alert</h2>
                 <p class="card-subtitle">Get notified if runway visibility drops below takeoff minimums before you book your cab.</p>
               </div>
             </div>
-            <span class="accordion-badge" id="watch-airport-badge">VIDP / DELHI</span>
+            <span class="accordion-badge" id="watch-airport-badge">DELHI</span>
           </div>
 
           <div class="pass-perf" aria-hidden="true"></div>
@@ -1780,12 +1789,12 @@
             <span id="watchForm" style="display:none;"></span>
             <input type="text" class="input-field" id="watch-flight" placeholder="Flight # (e.g. 6E-204)" required />
             <input type="text" id="inputFlight" style="display:none;" />
-            <input type="text" class="input-field" id="watch-contact" placeholder="Email or ntfy:your-topic (live phone push)" required />
+            <input type="text" class="input-field" id="watch-contact" placeholder="Email or ntfy:your-topic (optional phone ping)" required />
             <input type="text" id="inputContact" style="display:none;" />
             <button type="submit" class="arm-btn" id="btn-arm-watch">Arm Flight Alert</button>
           </form>
 
-          <div class="watch-helper">For a real phone ping during replay, enter <code>ntfy:your-topic</code> and open ntfy.sh/your-topic or the free ntfy app.</div>
+          <div class="watch-helper">Save an alert with your email, or enter <code>ntfy:your-name</code> and open ntfy.sh/your-name for an instant live phone notification during the demo.</div>
           <div class="watch-feedback" id="watchFeedback"></div>
           <div class="watches-list" id="watches-list"></div>
           <div id="watchesList" style="display:none;"></div>
@@ -2164,7 +2173,7 @@
     }
 
     function computeCabAdvisory(d, dest, reqMin, destReqMin) {
-      if (!d) return { active: false, text: 'Live METAR RVR + solar burn-off spots fog holds 2-3 hrs before airline SMS.', shortText: '' };
+      if (!d) return { active: false, text: 'Tracks live airport visibility and sunrise burn-off to spot fog delays 2-3 hours before airline SMS.', shortText: '' };
 
       const origLive = Number(d.effective_rvr_m || 0);
       const destLive = dest ? Number(dest.effective_rvr_m || 0) : origLive;
@@ -2175,7 +2184,7 @@
       if (!foggyNow) {
         return {
           active: false,
-          text: 'Live METAR RVR + solar burn-off spots fog holds 2-3 hrs before airline SMS.',
+          text: 'Tracks live airport visibility and sunrise burn-off to spot fog delays 2-3 hours before airline SMS.',
           shortText: ''
         };
       }
@@ -2207,7 +2216,7 @@
         const shortText = 'Cab Advisory: Hold leaving until ~' + ist + '.';
         return {
           active: true,
-          text: 'Cab Advisory: Hold leaving until ~' + ist + ' when solar burn-off clears minimums (live METAR + Open-Meteo).',
+          text: 'Cab Advisory: Hold leaving until ~' + ist + ' when morning sun is expected to clear the fog.',
           shortText: shortText
         };
       }
@@ -2316,7 +2325,7 @@
         ? Math.min(Number(d.effective_rvr_m || 0), Number(dest.effective_rvr_m || 0))
         : Number(d.effective_rvr_m || 0);
       const slotDefs = [
-        { rawIdx: 0, title: 'Right Now', fallbackUtc: 'Live METAR' },
+        { rawIdx: 0, title: 'Right Now', fallbackUtc: 'Live now' },
         { rawIdx: 3, title: '+3 hrs', fallbackUtc: '+3h Forecast' },
         { rawIdx: 6, title: '+6 hrs', fallbackUtc: '+6h Forecast' },
         { rawIdx: 9, title: '+9 hrs', fallbackUtc: '+9h Forecast' }
@@ -2351,7 +2360,7 @@
 
         const slotEntry = burnoff[clampedIdx];
         const timeLabel = orderIdx === 0
-          ? 'Live METAR'
+          ? 'Live now'
           : (slotEntry && slotEntry.time_utc ? formatTimeIst(slotEntry.time_utc) : slot.fallbackUtc);
 
         const verdict = getVerdictTagForVis(visM, effectiveReq);
@@ -2392,8 +2401,10 @@
     }
 
     function updateRvrRuler(visM, reqMin, labelPrefix) {
-      const clampedVis = Math.max(0, Math.min(1000, Number(visM || 0)));
-      const clampedMin = Math.max(0, Math.min(1000, Number(reqMin || 50)));
+      const numVis = Number(visM || 0);
+      const numMin = Number(reqMin || 50);
+      const clampedVis = Math.max(0, Math.min(1000, numVis));
+      const clampedMin = Math.max(0, Math.min(1000, numMin));
       const livePct = Math.max(2, Math.min(100, (clampedVis / 1000) * 100));
       const minPct = Math.max(2, Math.min(95, (clampedMin / 1000) * 100));
 
@@ -2404,11 +2415,31 @@
       if (bracket) bracket.style.left = minPct.toFixed(1) + '%';
       if (pin) pin.style.left = livePct.toFixed(1) + '%';
 
-      const planeLabel = state.planeMode === 'regional' ? 'Small Plane' : 'Jet';
-      setElText(
-        'rvr-ruler-readout',
-        labelPrefix + ' ' + formatVisHuman(visM) + ' vs ' + reqMin + ' m ' + planeLabel + ' min'
-      );
+      const readout = document.getElementById('rvr-ruler-readout');
+      if (readout) {
+        readout.classList.remove('rvr-status-safe', 'rvr-status-tight', 'rvr-status-unsafe');
+        if (numVis < numMin || numVis <= 120) {
+          readout.textContent = 'Unsafe - below limit';
+          readout.classList.add('rvr-status-unsafe');
+        } else if (numVis < 800) {
+          readout.textContent = 'Tight - delays likely';
+          readout.classList.add('rvr-status-tight');
+        } else {
+          readout.textContent = 'Safe - well above limit';
+          readout.classList.add('rvr-status-safe');
+        }
+      }
+
+      const planeLabel = state.planeMode === 'regional' ? 'Small Plane' : 'Regular';
+      const limitEl = document.getElementById('rvr-limit-label');
+      if (limitEl) {
+        limitEl.innerHTML = 'Plane needs: <strong>' + numMin + ' m</strong> (' + planeLabel + ')';
+      }
+      const nowEl = document.getElementById('rvr-now-label');
+      if (nowEl) {
+        const rightTag = labelPrefix || 'Right now';
+        nowEl.innerHTML = rightTag + ': <strong>' + formatVisHuman(numVis) + '</strong>';
+      }
     }
 
     function updateCityPillStatuses() {
@@ -2601,13 +2632,15 @@
 
       const catPill = document.getElementById('telemetryCatPill');
       if (catPill) {
-        const activeCat = dest ? (origVisM <= destVisM ? d.cat_category : dest.cat_category) : d.cat_category;
-        catPill.textContent = formatCat(activeCat);
         catPill.classList.remove('cat-warn', 'cat-hold');
-        if (visM < (dest ? Math.min(reqMin, destReqMin) : reqMin) || visM <= 175) {
+        if (visM < (dest ? Math.min(reqMin, destReqMin) : reqMin) || visM <= 120) {
+          catPill.textContent = 'FOG HOLD';
           catPill.classList.add('cat-hold');
         } else if (visM < 800) {
+          catPill.textContent = 'HAZY';
           catPill.classList.add('cat-warn');
+        } else {
+          catPill.textContent = 'CLEAR';
         }
       }
 
@@ -2617,15 +2650,17 @@
         'Runway minimum: ' + reqMin + ' m (' + (state.planeMode === 'regional' ? 'Regional' : 'Jet') + ')'
       );
 
-      setElText('metricTemp', tempC.toFixed(0) + ' C');
-      setElText('telemetryDew', '(gap ' + spreadC.toFixed(1) + ' C)');
+      setElText('metricTemp', tempC.toFixed(0) + '\u00B0C');
+      setElText('telemetryDew', spreadC <= 1.5 ? 'Fog forming' : (spreadC <= 3.0 ? 'Mist risk' : 'Low fog risk'));
       setElText(
         'metricDewNote',
         'Dew gap ' + spreadC.toFixed(1) + ' C (' + (spreadC <= 1.5 ? 'dense mist risk' : 'low fog risk') + ')'
       );
 
-      setElText('metricWind', windKt + ' kt');
-      setElText('telemetryRoute', dest ? (d.iata + ' -> ' + dest.iata) : d.iata);
+      const windKmh = Math.round(windKt * 1.852);
+      setElText('metricWind', windKmh + ' km/h');
+      setElText('telemetryWindDesc', windKmh <= 6 ? 'Calm' : (windKmh <= 18 ? 'Light breeze' : 'Breezy'));
+      setElText('telemetryRoute', dest ? (d.iata + ' -> ' + dest.iata) : (d.city || d.iata));
       setElText(
         'metricWindNote',
         windKt <= 3 ? 'Calm air traps winter fog' : 'Light breeze dispersing mist'
@@ -2639,14 +2674,14 @@
 
       renderWindowCards(d, reqMin);
 
-      // Update Blueprint Runway Minimums Ruler
+      // Update Plain-English Takeoff Clearance Bar
       if (dest) {
         const useOrig = origVisM <= destVisM;
         const rulerIata = useOrig ? d.iata : dest.iata;
         const rulerReq = useOrig ? reqMin : destReqMin;
         updateRvrRuler(visM, rulerReq, 'Bottleneck ' + rulerIata);
       } else {
-        updateRvrRuler(visM, reqMin, isFutureSlot ? 'Forecast' : 'Live');
+        updateRvrRuler(visM, reqMin, isFutureSlot ? 'Forecast' : 'Right now');
       }
 
       // Exact IST Cab Wake-Up Advisory
@@ -2687,7 +2722,7 @@
         setElText('voiceNote', 'Local browser speech preview (AWS mode uses Amazon Polly Aditi S3 MP3).');
       }
 
-      setElText('watch-airport-badge', dest ? (d.icao + ' -> ' + dest.icao) : (d.icao + ' / ' + (d.city || '').toUpperCase()));
+      setElText('watch-airport-badge', dest ? (d.iata + ' -> ' + dest.iata) : (d.city || d.icao).toUpperCase());
 
       updatePixelFog(visM);
       renderTechnicalDetails(d);
