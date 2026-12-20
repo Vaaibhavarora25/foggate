@@ -1599,6 +1599,32 @@
     }
 
     /* 3. Render 4 Clickable "When is your flight?" Departure Window Cards */
+    function formatTimeIst(isoUtc) {
+      if (!isoUtc) return '';
+      const raw = String(isoUtc);
+      const parsed = raw.includes('T') ? (raw.endsWith('Z') ? raw : raw + 'Z') : raw;
+      const dt = new Date(parsed);
+      if (isNaN(dt.getTime())) return raw;
+      return dt.toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }).toUpperCase() + ' IST';
+    }
+
+    function speakLocalBriefing(text) {
+      if (!('speechSynthesis' in window) || !text) return false;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices() || [];
+      const indian = voices.find(v => /en[-_]IN/i.test(v.lang)) || voices.find(v => /hi[-_]IN/i.test(v.lang));
+      if (indian) utter.voice = indian;
+      utter.rate = 0.96;
+      window.speechSynthesis.speak(utter);
+      return true;
+    }
+
     function renderWindowCards(d, reqMin) {
       const container = document.getElementById('windowCards');
       if (!container || !d) return;
@@ -1641,7 +1667,7 @@
 
         const timeLabel = orderIdx === 0
           ? 'Live METAR'
-          : (slotEntry && slotEntry.time_utc ? slotEntry.time_utc : slot.fallbackUtc);
+          : (slotEntry && slotEntry.time_utc ? formatTimeIst(slotEntry.time_utc) : slot.fallbackUtc);
 
         const verdict = getVerdictTagForVis(visM, reqMin);
         const isSelected = (orderIdx === 0 && state.scrubIndex === 0) ||
@@ -1755,7 +1781,7 @@
       );
 
       if (isFutureSlot) {
-        setElText('scrubberLabel', '+' + idx + ' hrs (' + burnoff[idx].time_utc + ') | ' + visHuman);
+        setElText('scrubberLabel', '+' + idx + ' hrs (' + formatTimeIst(burnoff[idx].time_utc) + ') | ' + visHuman);
       } else {
         setElText('scrubberLabel', 'Right Now (' + visHuman + ')');
       }
@@ -1772,16 +1798,16 @@
         }
       }
 
-      // Polly Audio Player
+      // Polly Audio Player (with local browser speechSynthesis fallback when offline/non-AWS)
       const audioEl = document.getElementById('polly-audio');
       if (d.polly_url && audioEl) {
         audioEl.src = d.polly_url;
         audioEl.style.display = 'block';
-        setElText('voiceNote', 'Bilingual advisory ready (' + (d.polly_key || 'Polly Kajal') + ')');
+        setElText('voiceNote', 'Bilingual Amazon Polly Aditi audio ready.');
       } else if (audioEl) {
         audioEl.removeAttribute('src');
         audioEl.style.display = 'none';
-        setElText('voiceNote', 'Voice alerts generate during heavy fog transitions.');
+        setElText('voiceNote', 'Local browser speech preview (AWS mode uses Amazon Polly Aditi S3 MP3).');
       }
 
       setElText('watch-airport-badge', d.icao + ' / ' + (d.city || '').toUpperCase());
@@ -1970,6 +1996,21 @@
         voiceToggleBtn.addEventListener('click', () => {
           const drawer = document.getElementById('voice-drawer');
           if (drawer) drawer.classList.toggle('open');
+          const d = state.airportData;
+          if (!d) return;
+          if (d.polly_url) {
+            const audioEl = document.getElementById('polly-audio');
+            if (audioEl && drawer && drawer.classList.contains('open')) {
+              audioEl.play().catch(() => {});
+            }
+          } else if (drawer && drawer.classList.contains('open') && d.briefing_text) {
+            const ok = speakLocalBriefing(d.briefing_text);
+            if (ok) {
+              setElText('voiceNote', 'Playing local browser speech preview (AWS mode uses Amazon Polly Aditi S3 MP3).');
+            }
+          } else if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
         });
       }
 

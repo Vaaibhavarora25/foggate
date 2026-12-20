@@ -13,7 +13,7 @@ from foggate.feeds import (
     assemble_airport_snapshots,
     build_historical_replay_snapshot,
 )
-from foggate.icao_parser import AIRPORTS, build_bilingual_ssml
+from foggate.icao_parser import AIRPORTS, build_bilingual_plain_text, build_bilingual_ssml
 from foggate.store import (
     DuplicateWatchError,
     DynamoDBFogStore,
@@ -76,10 +76,9 @@ def _parse_body(event: dict[str, Any]) -> dict[str, Any]:
 
 def _attach_fresh_urls(item: dict[str, Any], suite: AwsServiceSuite) -> dict[str, Any]:
     out = dict(item)
-    if out.get("polly_key") and not out.get("polly_url"):
+    if out.get("polly_key"):
         out["polly_url"] = suite.presign_audio_key(out["polly_key"])
-    elif out.get("polly_key"):
-        out["polly_url"] = suite.presign_audio_key(out["polly_key"])
+    out["briefing_text"] = build_bilingual_plain_text(out)
     return out
 
 
@@ -211,6 +210,7 @@ def handle_api_request(
             handle_sfn_dispatch({"icao": stored["icao"], "state_epoch": int(stored["state_epoch"]), "cat_category": stored["cat_category"], "effective_rvr_m": int(stored["effective_rvr_m"]), "is_replay": True}, store=store, aws_suite=suite)
         updated = store.attach_briefing(stored["icao"], polly_key, arn)
         updated["polly_url"] = polly_url
+        updated["briefing_text"] = build_bilingual_plain_text(updated)
         if arn:
             updated["sfn_status"] = suite.describe_execution(arn)
         return _json_resp(200, updated)

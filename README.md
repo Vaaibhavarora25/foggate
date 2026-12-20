@@ -1,61 +1,63 @@
 # FogGate
 
-Event-driven North India CAT-III airport fog and runway-hold decision engine running on AWS (`ap-southeast-2`).
+Event-driven North India CAT-III airport fog and passenger departure decision engine built on AWS (`ap-southeast-2`).
 
-Live Deployment: https://ljbeqto7qe.execute-api.ap-southeast-2.amazonaws.com
+> **AWS Live Deployment Status (Dec 20, 2026):** FogGate was deployed and verified end-to-end on AWS `ap-southeast-2` (`https://ljbeqto7qe.execute-api.ap-southeast-2.amazonaws.com`) on Dec 17. AWS placed a routine account-verification hold on Dec 18; verification documents were submitted on Dec 20 and are under review, so the live API Gateway endpoint may return `404` until AWS restores the project. You can run the complete app locally against live `aviationweather.gov`, Open-Meteo, and OpenSky feeds in two commands (`python scripts/run_local.py`).
 
 ---
 
 ## Problem
 
-During December and January across North India (`DEL`, `IXC`, `ATQ`, `LKO`, `JAI`, `SXR`), radiation fog often forces CAT-II / CAT-IIIB Low Visibility Procedures while airline schedules continue showing "On Time" until passengers are already at the terminal. Official aviation **METAR** and **24-hour TAF** bulletins flag visibility trends and runway minimums hours earlier.
+During December and January across North India (`DEL`, `IXC`, `ATQ`, `LKO`, `JAI`, `SXR`), radiation fog forces CAT-II / CAT-IIIB Low Visibility Procedures while airline schedules continue showing "On Time" until travelers are already at the terminal at 4:30 AM. Official aviation **METAR** and **24-hour TAF** bulletins flag visibility drops hours earlier, buried in cryptic coded messages.
 
-## Architecture
+## Features & UI
 
-- **EventBridge Scheduler (`foggate-15m-ingest`):** Triggers `foggate-ingest-scheduler` every 15 minutes to fan out monitored airports across **SQS (`foggate-ingest-queue`)** backed by a 7-day DLQ (`maxReceiveCount: 3`).
-- **Concurrent Telemetry Ingestion (`src/foggate/feeds.py`, `src/foggate/icao_parser.py`):**
-  - Strictly lexes raw ICAO METAR tokens (`R28/0125V0300U` RVR + trend, prevailing visibility, `FG`/`MIFG`/`VV///`, temp/dewpoint spread, QNH) and 24-hour TAF change groups (`BECMG`, `TEMPO`).
-  - Combines METAR/TAF from `aviationweather.gov` with **Open-Meteo** hourly shortwave solar radiation and dew-point spread for fog burn-off estimation.
-  - Queries **OpenSky Network ADS-B** around each hub behind a graceful circuit breaker (`status: live | degraded`) so upstream rate limits or Lambda egress latency never block updates.
-- **DynamoDB Single-Table State & Transition Fencing (`src/foggate/store.py`):**
-  - Tracks per-hub `LATEST` state and time-series deltas (`TS#...`, 7-day TTL) in `foggate-state`.
+- **Traveler-First Winter Airport Window (`src/foggate/static/index.html`):** Clean, jargon-free consumer view with a 16-bit pixel-art North India airport diorama (terminal, ATC tower with radar sweep, parked jet, distant plane in flight, snowdrifts), **3-layer semi-transparent moving winter fog plumes** driven by real visibility meters, and plain-English verdicts (`Regular Flight` vs `Small Regional Plane`).
+- **4 Clickable Departure Window Cards:** Instant comparison of `Right Now` (Live METAR), `+3 hrs`, `+6 hrs`, and `+9 hrs` displayed in **IST** (`Asia/Kolkata`), automatically highlighting the **`Best Clear Window`** when fog hits.
+- **Jan 14, 2024 Delhi CAT-IIIB Replay:** One-click clearly labeled `HISTORICAL REPLAY` mode modeled on the documented Jan 14, 2024 Delhi ground-stop event (`50 m`, `FG VV///`).
+- **Bilingual Voice Briefing:** Uses **Amazon Polly (`Aditi`)** English + Hindi SSML MP3s cached in S3 when running on AWS, with a clean local browser `speechSynthesis` preview fallback (`en-IN` / `hi-IN`) when running offline/locally.
+- **Collapsible Technical Drawer:** Tucks the grayscale OpenStreetMap Leaflet radar map (`opensky.sample_aircraft`), 24h TAF forecast windows, raw METAR/TAF dispatch, and AWS pipeline trace (`state_epoch`, `sfn_execution_arn`, history deltas) cleanly beneath the traveler view.
+
+## AWS Architecture (`infra/template.yaml`)
+
+- **EventBridge (`foggate-15m-ingest`):** Triggers `foggate-ingest-scheduler` every 15 minutes to fan out all 6 hubs onto **SQS (`foggate-ingest-queue`)** backed by a 7-day DLQ (`maxReceiveCount: 3`).
+- **Concurrent Ingestion (`src/foggate/feeds.py`, `src/foggate/icao_parser.py`):**
+  - Strictly lexes raw ICAO METAR tokens (including `M0050` less-than RVR prefix handling, `R28/0125V0300U` trends, `CAVOK`, `FG`/`FZFG`/`MIFG`/`VV///`, sub-zero `M02/M02` dew-point spreads, and QNH) and 24-hour TAF `BECMG`/`TEMPO` change groups.
+  - Fetches Open-Meteo hourly solar radiation & dew-point spread for fog burn-off estimation and OpenSky ADS-B airborne traffic behind a graceful circuit breaker (`status: live | degraded`).
+  - Emits structured JSON warning logs when upstream weather APIs fail.
+- **DynamoDB Single-Table State & Fencing (`src/foggate/store.py`):**
+  - Stores per-hub `LATEST` state and time-series deltas (`TS#...`, 7-day TTL) in `foggate-state`.
   - Uses conditional `state_epoch` checks (`ConditionExpression`) so concurrent ingest executions cannot double-trigger downstream alerts.
-  - Enforces passenger flight-watch idempotency via `TransactWriteItems` (`WATCH#{id}` + `IDEMP#{key}` -> `409 Conflict` on duplicate retries).
-- **Step Functions + Amazon Polly + SQS (`infra/template.yaml`, `src/foggate/handlers.py`):**
-  - Triggers `foggate-transition-pipeline` when an airport crosses CAT visibility thresholds (or during the labeled Jan 14, 2024 DEL blackout replay).
-  - Synthesizes bilingual English + Hindi SSML voice briefings via **Amazon Polly (`Aditi`)**, stores MP3 clips in **S3** (7-day lifecycle expiration), and dispatches matched flight alerts through **SQS (`foggate-alert-queue`)**.
-- **Operations UI (`src/foggate/static/index.html`):** Dark Leaflet airspace view showing 6 North India hubs, CAT visibility circles, raw METAR/TAF tokens, 24h forecast table, `CAT-IIIB Jet` vs `Regional ATR-72` departure verdicts, Polly `Aditi` playback, and explicit `HISTORICAL REPLAY` tagging.
-
----
+  - Uses `TransactWriteItems` (`WATCH#{id}` + `IDEMP#{key}`) for idempotent flight watch subscriptions (`409 Conflict` on duplicate retries).
+- **Step Functions + Polly + SQS (`src/foggate/handlers.py`, `src/foggate/aws_services.py`):**
+  - Executes `foggate-transition-pipeline` only on CAT category transitions (or historical replay), with Retry/Backoff policies wrapping bilingual **Polly (`Aditi`)** SSML synthesis -> **S3** (7-day lifecycle expiration) -> **SQS (`foggate-alert-queue` + DLQ)** dispatch.
+  - Exposed via **API Gateway HTTP API v2** and 6 Python 3.12 Lambdas.
 
 ## Repository Structure
 
-- `src/foggate/icao_parser.py` - Deterministic ICAO METAR/TAF lexer, CAT tier classifier, burn-off verdict engine, bilingual SSML formatter
-- `src/foggate/feeds.py` - Parallel feed aggregator (`aviationweather.gov`, Open-Meteo, OpenSky circuit breaker) + Jan 14, 2024 replay builder
+- `src/foggate/icao_parser.py` - Deterministic ICAO METAR/TAF lexer (`M0050` prefix fix), CAT tier classifier, verdict engine, SSML & plain-text briefing builders
+- `src/foggate/feeds.py` - Parallel live feed aggregator (`aviationweather.gov`, Open-Meteo, OpenSky circuit breaker) + Jan 14, 2024 replay builder
 - `src/foggate/store.py` - DynamoDB single-table store and SQLite mirror with conditional transition fencing & `TransactWriteItems` idempotency
-- `src/foggate/aws_services.py` - Amazon Polly `Aditi`, S3 presigning, SQS queues, Step Functions orchestration
+- `src/foggate/aws_services.py` - Polly `Aditi`, S3 presigning, SQS queues, Step Functions orchestration
 - `src/foggate/handlers.py` - HTTP API v2 router, EventBridge scheduler, SQS workers, Step Functions task handlers
+- `src/foggate/static/index.html` - Pixel-art winter diorama UI, moving fog plumes, IST Departure Window cards, Leaflet radar & AWS trace
 - `infra/template.yaml` - CloudFormation stack for `ap-southeast-2`
-- `scripts/deploy_aws.py` - Deterministic bundle builder and CloudFormation/Lambda deployer
+- `scripts/deploy_aws.py` - Deterministic Lambda packager and CloudFormation deployer
+- `scripts/run_local.py` - Zero-dependency local preview server against live public aviation feeds
 - `eval/transition_race_bench.py` - 50-thread concurrency benchmark for transition fencing and watch deduplication
-- `tests/` - Unit tests for lexer parsing, verdicts, store locks, API routing, and EventBridge/SQS workers
-
----
+- `tests/` - Parametrized ICAO lexer, verdict, store, API, and EventBridge/SQS handler tests
 
 ## Observed Verification Results
 
-- **Pytest Suite (`pytest -v`):** 5 passed (`test_foggate_core.py` + `test_foggate_handlers.py`).
-- **Concurrency Race Benchmark (`python eval/transition_race_bench.py`):** 50 concurrent threads -> strictly `1` transition lock winner (`49` fenced) and `1` watch idempotency winner (`49` duplicates blocked), `p50 = 23.38 ms`, `p95 = 26.42 ms`.
-- **Live AWS `ap-southeast-2` Stack Verification (`https://ljbeqto7qe.execute-api.ap-southeast-2.amazonaws.com`):**
-  - `GET /` -> HTTP `200` (`26,396` bytes)
-  - `GET /api/health` -> HTTP `200` (`store_backend: "dynamodb"`, `polly_voice: "Aditi"`, `eventbridge_schedule: "rate(15 minutes)"`)
-  - `POST /api/ingest` -> HTTP `200` in `6.85s` across all 6 hubs (`metar: live` verified for `VIDP`, `VICG`, `VIAR`, `VILK`, `VIJP`, `VISR`; OpenSky circuit breaker tested cleanly)
-  - `POST /api/watches` duplicate retry -> HTTP `201` then HTTP `409 duplicate_idempotency_key`
-  - `POST /api/replay` (`VIDP` historical Jan 14, 2024 sequence) -> HTTP `200` (`CAT_IIIB`), Step Functions execution reached `SUCCEEDED`, Amazon Polly `Aditi` S3 presigned MP3 verified HTTP `200` (`audio/mpeg`, `167,123` bytes), and armed watch `wch-8eddefca81` updated to `ALERTED` (`alerts_sent: 1`).
+- **Pytest Suite (`pytest -v`):** 16 passed (`test_foggate_core.py` + `test_foggate_handlers.py`, including `R28/M0050` `BELOW_MINIMUMS` boundary, sub-zero `M02/M02` Srinagar parsing, `CAVOK`, `VV001`/`VV///`, `CAT1_REGIONAL` vs `CAT3B_JET` divergence, and `BECMG`/`TEMPO` TAF groups).
+- **Concurrency Race Benchmark (`python eval/transition_race_bench.py`):** 50 concurrent threads -> strictly `1` transition lock winner (`49` fenced) and `1` watch idempotency winner (`49` duplicates blocked), `p50 = 32.4 ms`, `p95 = 34.31 ms`.
+- **Live AWS `ap-southeast-2` Verification (Dec 17):**
+  - `GET /` -> HTTP `200`, `GET /api/health` -> HTTP `200` (`store_backend: "dynamodb"`, `polly_voice: "Aditi"`, `eventbridge_schedule: "rate(15 minutes)"`).
+  - `POST /api/ingest` -> HTTP `200` in `6.85 s` across all 6 hubs (`metar: live` for `VIDP`, `VICG`, `VIAR`, `VILK`, `VIJP`, `VISR`; OpenSky circuit breaker tested cleanly).
+  - `POST /api/watches` duplicate retry -> HTTP `201` then HTTP `409 duplicate_idempotency_key`.
+  - `POST /api/replay` (`VIDP` Jan 14, 2024 sequence) -> HTTP `200` (`CAT_IIIB`), Step Functions execution reached `SUCCEEDED`, Amazon Polly `Aditi` S3 presigned MP3 verified HTTP `200` (`audio/mpeg`, `167,123` bytes), and watch `wch-8eddefca81` updated to `ALERTED` (`alerts_sent: 1`).
 
----
-
-## Local Setup & Deploy
+## Run Locally or Deploy to AWS
 
 ```bash
 python -m venv .venv
@@ -63,9 +65,15 @@ python -m venv .venv
 pip install -r requirements.txt
 pip install "botocore[crt]"
 
+# Run tests and 50-thread fencing benchmark
 pytest -v
 python eval/transition_race_bench.py
 
+# Launch locally against live aviationweather.gov + Open-Meteo + OpenSky feeds
+python scripts/run_local.py
+# Open http://127.0.0.1:8000
+
+# Deploy full serverless stack to AWS (ap-southeast-2)
 set AWS_PROFILE=aws-project
 set AWS_REGION=ap-southeast-2
 python scripts/deploy_aws.py

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 from foggate.icao_parser import (
     AIRPORTS,
@@ -43,8 +46,8 @@ def fetch_metar_map(icaos: list[str], timeout_s: float = 4.0) -> dict[str, dict[
             code = str(row.get("icaoId", "")).upper()
             if code and code not in out:
                 out[code] = row
-    except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError):
-        pass
+    except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+        logger.warning(json.dumps({"event": "metar_fetch_failed", "icaos": icaos, "error": str(exc)[:180]}))
     return out
 
 
@@ -59,8 +62,8 @@ def fetch_taf_map(icaos: list[str], timeout_s: float = 4.0) -> dict[str, dict[st
             code = str(row.get("icaoId", "")).upper()
             if code and code not in out:
                 out[code] = row
-    except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError):
-        pass
+    except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+        logger.warning(json.dumps({"event": "taf_fetch_failed", "icaos": icaos, "error": str(exc)[:180]}))
     return out
 
 

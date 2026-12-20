@@ -131,7 +131,7 @@ def parse_metar(raw_metar: str) -> dict[str, Any]:
 
     rvr_readings: list[dict[str, Any]] = []
     for m in _RVR_RE.finditer(text):
-        low_m = int(m.group(3))
+        low_m = max(0, int(m.group(3)) - (1 if m.group(2) == "M" else 0))
         high_m = int(m.group(5)) if m.group(5) else low_m
         rvr_readings.append(
             {
@@ -301,3 +301,10 @@ def build_bilingual_ssml(snapshot: dict[str, Any]) -> str:
         f"</speak>"
     )
     return text
+
+
+def build_bilingual_plain_text(snapshot: dict[str, Any]) -> str:
+    """Return plain-text version of the bilingual advisory for local browser speech fallback."""
+    ssml = build_bilingual_ssml(snapshot)
+    stripped = re.sub(r"<[^>]+>", " ", ssml)
+    return re.sub(r"\s+", " ", stripped).strip()

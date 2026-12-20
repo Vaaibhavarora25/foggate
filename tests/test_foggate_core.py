@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from foggate.feeds import build_historical_replay_snapshot
 from foggate.icao_parser import (
     AIRPORTS,
+    build_bilingual_plain_text,
     build_bilingual_ssml,
     evaluate_passenger_verdict,
     parse_metar,
@@ -33,22 +34,84 @@ def test_parse_metar_cat3b_rvr_and_ssml() -> None:
     assert parsed["vertical_vis"] == "VV///"
 
 
-def test_parse_taf_windows_and_verdict() -> None:
-    raw_taf = (
-        "TAF VICG 170500Z 1706/1812 VRB02KT 1500 HZ SKC "
-        "BECMG 1718/1720 1000 BR TEMPO 1800/1804 0800 FG VV/// "
-        "BECMG 1806/1808 32010KT 3000 HZ"
-    )
-    windows = parse_taf(raw_taf)
-    assert len(windows) == 4
-    assert any(w["cat_category"] == "CAT_I" and w["vis_m"] == 800 for w in windows)
+@pytest.mark.parametrize(
+    ("raw_metar", "expected_rvr", "expected_cat", "expected_vv"),
+    [
+        ("VIDP 140200Z 00000KT 0050 R28/M0050N FG VV/// 03/03 Q1018", 49, "BELOW_MINIMUMS", "VV///"),
+        ("VIDP 140200Z 00000KT 0050 R28/0050U FG VV001 04/04 Q1018", 50, "CAT_IIIB", "VV001"),
+        ("VIAR 140230Z 02003KT 0200 R34/0200N FG 05/05 Q1017", 200, "CAT_IIIA", ""),
+        ("VILK 140300Z 01004KT 0400 R27/0400D FG 06/06 Q1016", 400, "CAT_II", ""),
+        ("VICG 140400Z 34005KT 0700 FG 07/06 Q1016", 700, "CAT_I", ""),
+        ("VIJP 171000Z 29008KT CAVOK 22/05 Q1015 NOSIG", 9999, "NORMAL", ""),
+    ],
+)
+def test_parse_metar_rvr_boundaries(
+    raw_metar: str, expected_rvr: int, expected_cat: str, expected_vv: str
+) -> None:
+    parsed = parse_metar(raw_metar)
+    assert parsed["effective_rvr_m"] == expected_rvr
+    assert parsed["cat_category"] == expected_cat
+    assert parsed["vertical_vis"] == expected_vv
 
+
+def test_parse_metar_subzero_srinagar() -> None:
+    parsed = parse_metar("VISR 180100Z 00000KT 0300 FZFG VV002 M02/M02 Q1022")
+    assert parsed["icao"] == "VISR"
+    assert parsed["temp_c"] == -2.0
+    assert parsed["dew_c"] == -2.0
+    assert parsed["dew_point_spread_c"] == 0.0
+    assert parsed["cat_category"] == "CAT_II"
+    assert parsed["vertical_vis"] == "VV002"
+    assert "FZFG" in parsed["wx_tokens"]
+
+
+def test_jet_vs_regional_verdict_divergence() -> None:
+    metar = parse_metar("VIDP 140300Z 01003KT 0350 R28/0350N FG 05/05 Q1017")
+    v_jet = evaluate_passenger_verdict(AIRPORTS["VIDP"], metar, [], [], "CAT3B_JET")
+    v_reg = evaluate_passenger_verdict(AIRPORTS["VIDP"], metar, [], [], "CAT1_REGIONAL")
+    assert v_jet["verdict"] == "HOLD_CAB_ADVISORY"
+    assert v_reg["verdict"] == "HIGH_DIVERSION_RISK"
+
+
+@pytest.mark.parametrize(
+    ("raw_taf", "expected_min_vis", "expected_cat"),
+    [
+        (
+            "TAF VICG 170500Z 1706/1812 VRB02KT 1500 HZ SKC BECMG 1718/1720 1000 BR TEMPO 1800/1804 0800 FG VV/// BECMG 1806/1808 32010KT 3000 HZ",
+            800,
+            "CAT_I",
+        ),
+        (
+            "TAF VIDP 140000Z 1400/1424 00000KT 0100 FG VV/// BECMG 1405/1407 0800 BR BECMG 1408/1410 2500 HZ",
+            100,
+            "CAT_IIIB",
+        ),
+        (
+            "TAF VIJP 170800Z 1709/1718 18004KT 4000 HZ NSC BECMG 1711/1713 04003KT 3000 HZ",
+            3000,
+            "NORMAL",
+        ),
+    ],
+)
+def test_parse_taf_change_groups(raw_taf: str, expected_min_vis: int, expected_cat: str) -> None:
+    windows = parse_taf(raw_taf)
+    worst = max(windows, key=lambda w: (w["cat_severity"], -w["vis_m"]))
+    assert worst["vis_m"] == expected_min_vis
+    assert worst["cat_category"] == expected_cat
+
+
+def test_parse_taf_windows_and_verdict() -> None:
     snap = build_historical_replay_snapshot("VIDP")
     assert snap["is_replay"] is True
     assert snap["cat_category"] == "CAT_IIIB"
     assert snap["verdict_regional"]["verdict"] == "HIGH_DIVERSION_RISK"
+
     ssml = build_bilingual_ssml(snap)
     assert ssml.startswith("<speak>") and "drishyata 50 meter" in ssml
+
+    plain = build_bilingual_plain_text(snap)
+    assert "<speak>" not in plain and "<break" not in plain
+    assert "drishyata 50 meter" in plain
 
     clear_m = parse_metar("VIDP 171000Z 30009KT 2500 HZ NSC 20/04 Q1016 NOSIG")
     verdict = evaluate_passenger_verdict(AIRPORTS["VIDP"], clear_m, [], [], "CAT3B_JET")
@@ -70,7 +133,6 @@ def test_store_transitions_fencing_and_watch_idempotency() -> None:
     assert trans2 is True
     assert prev == "NORMAL"
 
-    # Fenced transition claim: epoch 2 wins once, duplicate epoch 2 fails
     claimed = store.claim_transition_lock("VIDP", expected_epoch=2)
     assert claimed["state_epoch"] == 3
     with pytest.raises(TransitionConflictError):
