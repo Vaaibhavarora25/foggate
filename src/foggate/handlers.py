@@ -8,12 +8,17 @@ import os
 from pathlib import Path
 from typing import Any
 
-from foggate.aws_services import AwsServiceSuite
+from foggate.aws_services import AwsServiceSuite, deliver_live_push
 from foggate.feeds import (
     assemble_airport_snapshots,
     build_historical_replay_snapshot,
 )
-from foggate.icao_parser import AIRPORTS, build_bilingual_plain_text, build_bilingual_ssml
+from foggate.icao_parser import (
+    AIRPORTS,
+    build_bilingual_plain_text,
+    build_bilingual_ssml,
+    evaluate_route_verdict,
+)
 from foggate.store import (
     DuplicateWatchError,
     DynamoDBFogStore,
@@ -72,6 +77,20 @@ def _parse_body(event: dict[str, Any]) -> dict[str, Any]:
         return parsed if isinstance(parsed, dict) else {}
     except json.JSONDecodeError:
         return {}
+
+
+def _query_params(event: dict[str, Any]) -> dict[str, str]:
+    raw = event.get("queryStringParameters") or {}
+    if not isinstance(raw, dict):
+        return {}
+    return {str(k).lower(): str(v) for k, v in raw.items() if v is not None}
+
+
+def _normalize_tier(raw_tier: str) -> str:
+    val = str(raw_tier or "").strip().upper()
+    if val in ("CAT1_REGIONAL", "REGIONAL", "SMALL", "SMALL_PLANE", "TURBOPROP"):
+        return "CAT1_REGIONAL"
+    return "CAT3B_JET"
 
 
 def _attach_fresh_urls(item: dict[str, Any], suite: AwsServiceSuite) -> dict[str, Any]:
@@ -206,26 +225,78 @@ def handle_api_request(
                     "is_replay": True,
                 }
             )
+            dispatch_out = {}
         else:
-            handle_sfn_dispatch({"icao": stored["icao"], "state_epoch": int(stored["state_epoch"]), "cat_category": stored["cat_category"], "effective_rvr_m": int(stored["effective_rvr_m"]), "is_replay": True}, store=store, aws_suite=suite)
+            dispatch_out = handle_sfn_dispatch(
+                {
+                    "icao": stored["icao"],
+                    "state_epoch": int(stored["state_epoch"]),
+                    "cat_category": stored["cat_category"],
+                    "effective_rvr_m": int(stored["effective_rvr_m"]),
+                    "is_replay": True,
+                },
+                store=store,
+                aws_suite=suite,
+            )
         updated = store.attach_briefing(stored["icao"], polly_key, arn)
         updated["polly_url"] = polly_url
         updated["briefing_text"] = build_bilingual_plain_text(updated)
+        if dispatch_out:
+            updated["alerts_dispatched"] = dispatch_out.get("alerts_dispatched", 0)
+            updated["live_pushes_sent"] = dispatch_out.get("live_pushes_sent", 0)
         if arn:
             updated["sfn_status"] = suite.describe_execution(arn)
         return _json_resp(200, updated)
 
+    if method == "GET" and path == "/api/route":
+        qs = _query_params(event)
+        origin_icao = qs.get("origin", "").upper().strip()
+        dest_icao = qs.get("dest", "").upper().strip()
+        tier = _normalize_tier(qs.get("tier", "CAT3B_JET"))
+        if origin_icao not in AIRPORTS or dest_icao not in AIRPORTS:
+            return _json_resp(
+                400,
+                {
+                    "error": "invalid_route_airports",
+                    "origin": origin_icao,
+                    "dest": dest_icao,
+                },
+            )
+        missing = [c for c in dict.fromkeys([origin_icao, dest_icao]) if not store.get_airport(c)]
+        if missing:
+            for snap in snapshots_fn(missing, include_opensky=True):
+                try:
+                    store.record_snapshot(snap)
+                except TransitionConflictError:
+                    pass
+        orig_snap = store.get_airport(origin_icao)
+        dest_snap = store.get_airport(dest_icao)
+        if not orig_snap or not dest_snap:
+            return _json_resp(404, {"error": "route_data_unavailable"})
+        return _json_resp(200, evaluate_route_verdict(orig_snap, dest_snap, aircraft_tier=tier))
+
     if method == "GET" and path == "/api/watches":
-        return _json_resp(200, {"watches": store.list_watches()})
+        qs = _query_params(event)
+        q_icao = qs.get("icao", "").upper().strip() or None
+        return _json_resp(200, {"watches": store.list_watches(icao=q_icao)})
 
     if method == "POST" and path == "/api/watches":
         body = _parse_body(event)
-        icao = str(body.get("icao") or "VIDP").upper()
+        icao = str(body.get("icao") or "VIDP").upper().strip()
         if icao not in AIRPORTS:
             return _json_resp(400, {"error": "unknown_icao", "icao": icao})
-        flight_number = str(body.get("flight_number") or "6E-204").strip()
-        aircraft_tier = str(body.get("aircraft_tier") or "CAT3B_JET").strip()
-        passenger_contact = str(body.get("passenger_contact") or "passenger@example.com").strip()
+        dest_icao = str(body.get("dest_icao") or "").upper().strip()
+        if dest_icao and dest_icao not in AIRPORTS:
+            return _json_resp(400, {"error": "unknown_dest_icao", "dest_icao": dest_icao})
+        flight_number = str(
+            body.get("flight_number") or body.get("flight_no") or "6E-204"
+        ).strip()
+        aircraft_tier = _normalize_tier(
+            str(body.get("aircraft_tier") or body.get("aircraft_type") or "CAT3B_JET")
+        )
+        passenger_contact = str(
+            body.get("passenger_contact") or body.get("contact") or "passenger@example.com"
+        ).strip()
         headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
         idempotency_key = str(
             body.get("idempotency_key") or headers.get("x-idempotency-key") or ""
@@ -240,6 +311,7 @@ def handle_api_request(
                 aircraft_tier=aircraft_tier,
                 passenger_contact=passenger_contact,
                 idempotency_key=idempotency_key,
+                dest_icao=dest_icao,
             )
             return _json_resp(201, watch)
         except DuplicateWatchError as exc:
@@ -366,10 +438,13 @@ def handle_sfn_dispatch(
     icao = str(event.get("icao", "VIDP")).upper()
     watches = store.list_watches(icao=icao)
     dispatched = 0
+    live_pushes_sent = 0
+    push_results: list[dict[str, Any]] = []
     for w in watches:
         payload = {
             "watch_id": w["watch_id"],
             "icao": icao,
+            "dest_icao": w.get("dest_icao", ""),
             "flight_number": w["flight_number"],
             "aircraft_tier": w["aircraft_tier"],
             "passenger_contact": w["passenger_contact"],
@@ -379,9 +454,19 @@ def handle_sfn_dispatch(
             "is_replay": bool(event.get("is_replay", False)),
         }
         suite.enqueue_passenger_alert(payload)
+        if not suite.alert_queue_url:
+            push_res = deliver_live_push(payload)
+            push_results.append(push_res)
+            if push_res.get("delivered"):
+                live_pushes_sent += 1
         store.mark_watch_alerted(w["watch_id"])
         dispatched += 1
-    return {"icao": icao, "alerts_dispatched": dispatched}
+    return {
+        "icao": icao,
+        "alerts_dispatched": dispatched,
+        "live_pushes_sent": live_pushes_sent,
+        "push_results": push_results,
+    }
 
 
 def sfn_dispatch_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
@@ -396,6 +481,7 @@ def alert_consumer_handler(event: dict[str, Any], context: Any) -> dict[str, Any
         msg_id = str(rec.get("messageId", "unknown"))
         try:
             body = json.loads(rec.get("body", "{}"))
+            push_res = deliver_live_push(body)
             print(
                 json.dumps(
                     {
@@ -403,9 +489,11 @@ def alert_consumer_handler(event: dict[str, Any], context: Any) -> dict[str, Any
                         "message_id": msg_id,
                         "watch_id": body.get("watch_id"),
                         "icao": body.get("icao"),
+                        "dest_icao": body.get("dest_icao", ""),
                         "flight_number": body.get("flight_number"),
                         "cat_category": body.get("cat_category"),
                         "effective_rvr_m": body.get("effective_rvr_m"),
+                        "push_result": push_res,
                     }
                 )
             )

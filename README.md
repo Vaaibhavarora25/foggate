@@ -2,7 +2,7 @@
 
 Event-driven North India CAT-III airport fog and passenger departure decision engine built on AWS (`ap-southeast-2`).
 
-> **AWS Live Deployment Status (Dec 20, 2026):** FogGate was deployed and verified end-to-end on AWS `ap-southeast-2` (`https://ljbeqto7qe.execute-api.ap-southeast-2.amazonaws.com`) on Dec 17. AWS placed a routine account-verification hold on Dec 18; verification documents were submitted on Dec 20 and are under review, so the live API Gateway endpoint may return `404` until AWS restores the project. You can run the complete app locally against live `aviationweather.gov`, Open-Meteo, and OpenSky feeds in two commands (`python scripts/run_local.py`).
+> **AWS Live Deployment Status (Dec 20, 2026):** FogGate was deployed and verified end-to-end on AWS `ap-southeast-2` (`https://ljbeqto7qe.execute-api.ap-southeast-2.amazonaws.com`) on Dec 17. AWS placed a routine project-verification hold on Dec 18; verification documents were submitted on Dec 20 and are under review, so the live API Gateway endpoint may return `404` until AWS restores the project. You can run the complete app locally against live `aviationweather.gov`, Open-Meteo, and OpenSky feeds in two commands (`python scripts/run_local.py`).
 
 ---
 
@@ -12,11 +12,14 @@ During December and January across North India (`DEL`, `IXC`, `ATQ`, `LKO`, `JAI
 
 ## Features & UI
 
-- **Traveler-First Winter Airport Window (`src/foggate/static/index.html`):** Clean, jargon-free consumer view with a 16-bit pixel-art North India airport diorama (terminal, ATC tower with radar sweep, parked jet, distant plane in flight, snowdrifts), **3-layer semi-transparent moving winter fog plumes** driven by real visibility meters, and plain-English verdicts (`Regular Flight` vs `Small Regional Plane`).
+- **Traveler-First Winter Airport Window (`src/foggate/static/index.html`):** Clean, jargon-free consumer view with a 16-bit pixel-art North India airport diorama (terminal, ATC tower with radar sweep, parked jet, distant plane in flight, snowdrifts), **3-layer semi-transparent moving winter fog plumes** driven by real visibility meters, and plain-English verdicts (`Regular Flight` vs `Small Plane`).
+- **Origin -> Destination Corridor Check (`GET /api/route`):** Pick both your departure hub and optional destination across the 6 monitored airports. FogGate evaluates `worst(Origin, Destination)` across every time window and calls out the exact bottleneck end (for example, Delhi clear while Amritsar is fog-locked below minimums).
 - **4 Clickable Departure Window Cards:** Instant comparison of `Right Now` (Live METAR), `+3 hrs`, `+6 hrs`, and `+9 hrs` displayed in **IST** (`Asia/Kolkata`), automatically highlighting the **`Best Clear Window`** when fog hits.
+- **Live Phone Push Alerts (`ntfy.sh`):** Arm a corridor-aware flight watch (fires when either origin *or* destination enters fog) with idempotent deduplication (`HTTP 409` on duplicate retries). Entering `ntfy:your-topic` sends a real live push notification to your phone via `ntfy.sh` when triggered (production SMS/WhatsApp is gated behind Meta/carrier DLT templates in India).
 - **Jan 14, 2024 Delhi CAT-IIIB Replay:** One-click clearly labeled `HISTORICAL REPLAY` mode modeled on the documented Jan 14, 2024 Delhi ground-stop event (`50 m`, `FG VV///`).
 - **Bilingual Voice Briefing:** Uses **Amazon Polly (`Aditi`)** English + Hindi SSML MP3s cached in S3 when running on AWS, with a clean local browser `speechSynthesis` preview fallback (`en-IN` / `hi-IN`) when running offline/locally.
 - **Collapsible Technical Drawer:** Tucks the grayscale OpenStreetMap Leaflet radar map (`opensky.sample_aircraft`), 24h TAF forecast windows, raw METAR/TAF dispatch, and AWS pipeline trace (`state_epoch`, `sfn_execution_arn`, history deltas) cleanly beneath the traveler view.
+- **Explicit Scope Boundary:** Evaluates runway weather minimums across origin and destination 2-3 hours before airline SMS delays appear; does not track airline crew FDTL limits or inbound aircraft tail-number rotations.
 
 ## AWS Architecture (`infra/template.yaml`)
 
@@ -49,8 +52,9 @@ During December and January across North India (`DEL`, `IXC`, `ATQ`, `LKO`, `JAI
 
 ## Observed Verification Results
 
-- **Pytest Suite (`pytest -v`):** 16 passed (`test_foggate_core.py` + `test_foggate_handlers.py`, including `R28/M0050` `BELOW_MINIMUMS` boundary, sub-zero `M02/M02` Srinagar parsing, `CAVOK`, `VV001`/`VV///`, `CAT1_REGIONAL` vs `CAT3B_JET` divergence, and `BECMG`/`TEMPO` TAF groups).
-- **Concurrency Race Benchmark (`python eval/transition_race_bench.py`):** 50 concurrent threads -> strictly `1` transition lock winner (`49` fenced) and `1` watch idempotency winner (`49` duplicates blocked), `p50 = 32.4 ms`, `p95 = 34.31 ms`.
+- **Pytest Suite (`pytest -v`):** 19 passed in `0.14 s` (`test_foggate_core.py` + `test_foggate_handlers.py`, including `R28/M0050` `BELOW_MINIMUMS` boundary, sub-zero `M02/M02` Srinagar parsing, `CAVOK`, `VV001`/`VV///`, `CAT1_REGIONAL` vs `CAT3B_JET` divergence, `BECMG`/`TEMPO` TAF groups, Origin -> Destination `evaluate_route_verdict` corridors, `GET /api/route`, corridor watch destination-side replay dispatch, and mocked `ntfy.sh` live push delivery/fallbacks).
+- **Concurrency Race Benchmark (`python eval/transition_race_bench.py`):** 50 concurrent threads -> strictly `1` transition lock winner (`49` fenced) and `1` watch idempotency winner (`49` duplicates blocked), `p50 = 27.14 ms`, `p95 = 29.2 ms`.
+- **Live Local Smoke Test (`scripts/run_local.py`):** Verified `GET /` (`200`), `GET /api/health` (`200`), `GET /api/airports` (`6` live hubs), `GET /api/route?origin=VIDP&dest=VIAR&tier=CAT3B_JET` (`200`), `POST /api/watches` (`201` -> duplicate `409`), `GET /api/watches?icao=VIDP` matching corridor watch `VIJP -> VIDP`, and `POST /api/replay` (`200`, `CAT_IIIB`, `alerts_dispatched: 1`).
 - **Live AWS `ap-southeast-2` Verification (Dec 17):**
   - `GET /` -> HTTP `200`, `GET /api/health` -> HTTP `200` (`store_backend: "dynamodb"`, `polly_voice: "Aditi"`, `eventbridge_schedule: "rate(15 minutes)"`).
   - `POST /api/ingest` -> HTTP `200` in `6.85 s` across all 6 hubs (`metar: live` for `VIDP`, `VICG`, `VIAR`, `VILK`, `VIJP`, `VISR`; OpenSky circuit breaker tested cleanly).

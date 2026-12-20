@@ -3,9 +3,74 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
+import urllib.error
+import urllib.request
 import uuid
 from typing import Any
+
+LOGGER = logging.getLogger(__name__)
+
+
+def deliver_live_push(payload: dict[str, Any], timeout_s: float = 4.0) -> dict[str, Any]:
+    """Deliver a real phone push alert via ntfy.sh when contact targets an ntfy topic."""
+    if os.environ.get("FOGGATE_DISABLE_OUTBOUND_PUSH") == "1":
+        return {"delivered": False, "provider": "disabled", "reason": "env_disabled"}
+
+    contact = str(payload.get("passenger_contact") or "").strip()
+    lower = contact.lower()
+    raw_topic = ""
+    if lower.startswith("ntfy:"):
+        raw_topic = contact[5:].strip()
+    elif lower.startswith("https://ntfy.sh/"):
+        raw_topic = contact[len("https://ntfy.sh/"):].strip()
+    else:
+        return {"delivered": False, "provider": "log_only", "reason": "non_push_contact"}
+
+    topic = re.sub(r"[^A-Za-z0-9._-]", "", raw_topic)
+    if not topic:
+        return {"delivered": False, "provider": "ntfy", "reason": "invalid_topic"}
+
+    flight = str(payload.get("flight_number") or "Flight").strip()
+    orig = str(payload.get("icao") or "VIDP").upper()
+    dest = str(payload.get("dest_icao") or "").upper()
+    route = f"{orig}->{dest}" if dest and dest != orig else orig
+    rvr = int(payload.get("effective_rvr_m") or 0)
+    cat = str(payload.get("cat_category") or "UNKNOWN").replace("_", "-")
+    replay_tag = "[REPLAY] " if payload.get("is_replay") else ""
+
+    title = f"{replay_tag}FogGate Alert: {flight} ({route})"
+    body = (
+        f"{replay_tag}Runway visibility at {orig} dropped to {rvr} m ({cat}). "
+        f"Verify {flight} status before booking your cab."
+    )
+    priority = "urgent" if rvr < 175 else "high"
+    req = urllib.request.Request(
+        url=f"https://ntfy.sh/{topic}",
+        data=body.encode("utf-8"),
+        method="POST",
+        headers={
+            "Title": title,
+            "Priority": priority,
+            "Tags": "airplane,fog",
+            "Content-Type": "text/plain; charset=utf-8",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            status = int(getattr(resp, "status", 200))
+            return {
+                "delivered": 200 <= status < 300,
+                "provider": "ntfy",
+                "topic": topic,
+                "status": status,
+            }
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        reason = str(exc)[:120]
+        LOGGER.warning("ntfy push failed topic=%s error=%s", topic, reason)
+        return {"delivered": False, "provider": "ntfy", "topic": topic, "reason": reason}
 
 
 class AwsServiceSuite:

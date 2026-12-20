@@ -8,7 +8,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from foggate.aws_services import AwsServiceSuite
+from unittest.mock import patch
+
+from foggate.aws_services import AwsServiceSuite, deliver_live_push
 from foggate.feeds import build_historical_replay_snapshot
 from foggate.handlers import (
     alert_consumer_handler,
@@ -48,9 +50,10 @@ class FakeFogSuite(AwsServiceSuite):
         return "alert-msg-001"
 
 
-def _ev(method: str, path: str, body: dict | None = None) -> dict:
+def _ev(method: str, path: str, body: dict | None = None, qs: dict | None = None) -> dict:
     return {
         "rawPath": path,
+        "queryStringParameters": qs or {},
         "requestContext": {"http": {"method": method}},
         "body": json.dumps(body) if body is not None else None,
         "headers": {},
@@ -67,6 +70,14 @@ def _fake_snaps(icaos: list[str], include_opensky: bool = True) -> list[dict]:
             s["cat_category"] = "NORMAL"
             s["cat_severity"] = 0
             s["effective_rvr_m"] = 2500
+            for vkey in ("verdict_jet", "verdict_regional"):
+                if isinstance(s.get(vkey), dict):
+                    s[vkey] = {
+                        **s[vkey],
+                        "verdict": "ON_TIME",
+                        "current_rvr_m": 2500,
+                        "worst_taf_cat": "NORMAL",
+                    }
         out.append(s)
     return out
 
@@ -157,3 +168,110 @@ def test_eventbridge_ingest_and_alert_consumer() -> None:
     )
     assert ac["processed"] == 1
     assert ac["batchItemFailures"] == [{"itemIdentifier": "a2"}]
+
+
+def test_route_endpoint_and_corridor_watch_dispatch() -> None:
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+
+    bad = handle_api_request(
+        _ev("GET", "/api/route", qs={"origin": "VIDP", "dest": "XXXX"}),
+        store=store,
+        aws_suite=suite,
+        snapshots_fn=_fake_snaps,
+    )
+    assert bad["statusCode"] == 400
+
+    ok = handle_api_request(
+        _ev("GET", "/api/route", qs={"origin": "VIJP", "dest": "VIDP", "tier": "CAT1_REGIONAL"}),
+        store=store,
+        aws_suite=suite,
+        snapshots_fn=_fake_snaps,
+    )
+    assert ok["statusCode"] == 200
+    rb = json.loads(ok["body"])
+    assert rb["bottleneck"] == "DESTINATION"
+    assert rb["bottleneck_icao"] == "VIDP"
+
+    w = handle_api_request(
+        _ev(
+            "POST",
+            "/api/watches",
+            {
+                "icao": "VIJP",
+                "dest_icao": "VIDP",
+                "flight_no": "AI-401",
+                "contact": "ntfy:foggate-test-topic",
+                "aircraft_type": "regional",
+                "idempotency_key": "idem-corridor-1",
+            },
+        ),
+        store=store,
+        aws_suite=suite,
+    )
+    assert w["statusCode"] == 201
+    wb = json.loads(w["body"])
+    assert wb["dest_icao"] == "VIDP"
+    assert wb["flight_number"] == "AI-401"
+    assert wb["aircraft_tier"] == "CAT1_REGIONAL"
+
+    # Destination-side replay on VIDP must match & alert the VIJP->VIDP corridor watch
+    replay = handle_api_request(
+        _ev("POST", "/api/replay", {"icao": "VIDP"}),
+        store=store,
+        aws_suite=suite,
+    )
+    assert replay["statusCode"] == 200
+    assert len(suite.enqueued_alerts) == 1
+    assert suite.enqueued_alerts[0]["flight_number"] == "AI-401"
+    assert suite.enqueued_alerts[0]["dest_icao"] == "VIDP"
+
+
+def test_deliver_live_push_ntfy_and_fallbacks(monkeypatch) -> None:
+    monkeypatch.delenv("FOGGATE_DISABLE_OUTBOUND_PUSH", raising=False)
+
+    skip_res = deliver_live_push(
+        {"passenger_contact": "flyer@example.com", "flight_number": "6E-204", "icao": "VIDP"}
+    )
+    assert skip_res["delivered"] is False
+    assert skip_res["provider"] == "log_only"
+
+    class _FakeResp:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    with patch("urllib.request.urlopen", return_value=_FakeResp()) as mock_open:
+        ok_res = deliver_live_push(
+            {
+                "passenger_contact": "ntfy:my_topic-1",
+                "flight_number": "6E-204",
+                "icao": "VIDP",
+                "dest_icao": "VIAR",
+                "cat_category": "CAT_IIIB",
+                "effective_rvr_m": 50,
+                "is_replay": True,
+            }
+        )
+        assert ok_res["delivered"] is True
+        assert ok_res["provider"] == "ntfy"
+        assert ok_res["topic"] == "my_topic-1"
+        called_req = mock_open.call_args[0][0]
+        assert called_req.full_url == "https://ntfy.sh/my_topic-1"
+
+    with patch("urllib.request.urlopen", side_effect=OSError("network down")):
+        err_res = deliver_live_push(
+            {
+                "passenger_contact": "https://ntfy.sh/my-topic-2",
+                "flight_number": "6E-204",
+                "icao": "VIDP",
+                "effective_rvr_m": 100,
+            }
+        )
+        assert err_res["delivered"] is False
+        assert err_res["provider"] == "ntfy"
+        assert "network down" in err_res["reason"]

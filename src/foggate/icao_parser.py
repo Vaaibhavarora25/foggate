@@ -278,6 +278,148 @@ def evaluate_passenger_verdict(
     }
 
 
+VERDICT_SEVERITY: dict[str, int] = {
+    "ON_TIME": 0,
+    "HOLD_CAB_ADVISORY": 1,
+    "HIGH_DIVERSION_RISK": 2,
+}
+
+
+def _fmt_vis_short(meters: int) -> str:
+    return f"{meters / 1000:.1f} km" if meters >= 1000 else f"{meters} m"
+
+
+def _snapshot_verdict(snap: dict[str, Any], aircraft_tier: str) -> dict[str, Any]:
+    key = "verdict_regional" if aircraft_tier == "CAT1_REGIONAL" else "verdict_jet"
+    existing = snap.get(key)
+    if isinstance(existing, dict) and existing.get("verdict"):
+        return existing
+    icao = str(snap.get("icao", "VIDP"))
+    meta = AIRPORTS.get(icao, {"min_rvr_m": snap.get("min_rvr_m", 50)})
+    return evaluate_passenger_verdict(
+        meta,
+        snap,
+        snap.get("taf_windows") or [],
+        snap.get("hourly_burnoff") or [],
+        aircraft_tier=aircraft_tier,
+    )
+
+
+def evaluate_route_verdict(
+    origin_snap: dict[str, Any],
+    dest_snap: dict[str, Any],
+    aircraft_tier: str = "CAT3B_JET",
+) -> dict[str, Any]:
+    """Compute worst-case corridor verdict across Origin and Destination runways."""
+    orig_v = _snapshot_verdict(origin_snap, aircraft_tier)
+    dest_v = _snapshot_verdict(dest_snap, aircraft_tier)
+
+    orig_sev = VERDICT_SEVERITY.get(str(orig_v.get("verdict", "ON_TIME")), 0)
+    dest_sev = VERDICT_SEVERITY.get(str(dest_v.get("verdict", "ON_TIME")), 0)
+    worst_sev = max(orig_sev, dest_sev)
+
+    orig_icao = str(origin_snap.get("icao", ""))
+    dest_icao = str(dest_snap.get("icao", ""))
+    orig_iata = str(origin_snap.get("iata") or AIRPORTS.get(orig_icao, {}).get("iata", orig_icao))
+    dest_iata = str(dest_snap.get("iata") or AIRPORTS.get(dest_icao, {}).get("iata", dest_icao))
+    orig_city = str(origin_snap.get("city") or AIRPORTS.get(orig_icao, {}).get("city", orig_icao))
+    dest_city = str(dest_snap.get("city") or AIRPORTS.get(dest_icao, {}).get("city", dest_icao))
+
+    orig_rvr = int(origin_snap.get("effective_rvr_m", orig_v.get("current_rvr_m", 5000)))
+    dest_rvr = int(dest_snap.get("effective_rvr_m", dest_v.get("current_rvr_m", 5000)))
+    orig_req = int(orig_v.get("required_rvr_m", 50))
+    dest_req = int(dest_v.get("required_rvr_m", 50))
+
+    if worst_sev == 0:
+        verdict = "ON_TIME"
+        bottleneck = "NONE"
+        bottleneck_icao = ""
+        route_headline = "Both ends clear - leave on time."
+        route_advice = (
+            f"{orig_city} ({orig_iata}) is {_fmt_vis_short(orig_rvr)} and "
+            f"{dest_city} ({dest_iata}) is {_fmt_vis_short(dest_rvr)}. "
+            "Runway weather supports normal departures."
+        )
+    elif orig_sev == dest_sev:
+        verdict = str(orig_v["verdict"])
+        bottleneck = "BOTH"
+        bottleneck_icao = orig_icao
+        if verdict == "HIGH_DIVERSION_RISK":
+            route_headline = f"Hold your cab - {orig_iata} & {dest_iata} fogged out."
+            route_advice = (
+                f"Both {orig_city} ({_fmt_vis_short(orig_rvr)}, min {orig_req} m) and "
+                f"{dest_city} ({_fmt_vis_short(dest_rvr)}, min {dest_req} m) are below minimums."
+            )
+        else:
+            route_headline = f"Leave early - fog queues at {orig_iata} & {dest_iata}."
+            route_advice = (
+                f"Both {orig_city} ({_fmt_vis_short(orig_rvr)}) and "
+                f"{dest_city} ({_fmt_vis_short(dest_rvr)}) are in low-visibility procedures."
+            )
+    elif orig_sev > dest_sev:
+        verdict = str(orig_v["verdict"])
+        bottleneck = "ORIGIN"
+        bottleneck_icao = orig_icao
+        if verdict == "HIGH_DIVERSION_RISK":
+            route_headline = f"Hold your cab - {orig_city} ({orig_iata}) is fogged out."
+            route_advice = (
+                f"{dest_city} ({dest_iata}) is {_fmt_vis_short(dest_rvr)}, but your origin "
+                f"{orig_city} is down to {_fmt_vis_short(orig_rvr)} (min {orig_req} m). "
+                f"Expect departure holds at {orig_iata}."
+            )
+        else:
+            route_headline = f"Slow queues at {orig_city} ({orig_iata})."
+            route_advice = (
+                f"{dest_city} ({dest_iata}) is {_fmt_vis_short(dest_rvr)}, while "
+                f"{orig_city} is at {_fmt_vis_short(orig_rvr)} under low-visibility procedures."
+            )
+    else:
+        verdict = str(dest_v["verdict"])
+        bottleneck = "DESTINATION"
+        bottleneck_icao = dest_icao
+        if verdict == "HIGH_DIVERSION_RISK":
+            route_headline = f"Hold your cab - {dest_city} ({dest_iata}) is fogged out."
+            route_advice = (
+                f"{orig_city} is clear ({_fmt_vis_short(orig_rvr)}), but your destination "
+                f"{dest_city} is down to {_fmt_vis_short(dest_rvr)} (min {dest_req} m). "
+                f"Expect a ground hold at {orig_iata}."
+            )
+        else:
+            route_headline = f"Fog queues building at {dest_city} ({dest_iata})."
+            route_advice = (
+                f"{orig_city} ({orig_iata}) is {_fmt_vis_short(orig_rvr)}, while your destination "
+                f"{dest_city} is at {_fmt_vis_short(dest_rvr)} under low-visibility procedures."
+            )
+
+    return {
+        "verdict": verdict,
+        "aircraft_tier": aircraft_tier,
+        "bottleneck": bottleneck,
+        "bottleneck_icao": bottleneck_icao,
+        "effective_route_rvr_m": min(orig_rvr, dest_rvr),
+        "route_headline": route_headline,
+        "route_advice": route_advice,
+        "origin": {
+            "icao": orig_icao,
+            "iata": orig_iata,
+            "city": orig_city,
+            "effective_rvr_m": orig_rvr,
+            "required_rvr_m": orig_req,
+            "cat_category": str(origin_snap.get("cat_category", "NORMAL")),
+            "verdict": str(orig_v.get("verdict", "ON_TIME")),
+        },
+        "destination": {
+            "icao": dest_icao,
+            "iata": dest_iata,
+            "city": dest_city,
+            "effective_rvr_m": dest_rvr,
+            "required_rvr_m": dest_req,
+            "cat_category": str(dest_snap.get("cat_category", "NORMAL")),
+            "verdict": str(dest_v.get("verdict", "ON_TIME")),
+        },
+    }
+
+
 def build_bilingual_ssml(snapshot: dict[str, Any]) -> str:
     """Create crisp English+Hindi SSML for Amazon Polly Aditi."""
     iata = snapshot.get("iata", snapshot.get("icao", "DEL"))

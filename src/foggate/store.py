@@ -188,11 +188,13 @@ class LocalFogStore:
         aircraft_tier: str,
         passenger_contact: str,
         idempotency_key: str,
+        dest_icao: str = "",
     ) -> dict[str, Any]:
         watch_id = f"wch-{uuid.uuid4().hex[:10]}"
         watch = {
             "watch_id": watch_id,
             "icao": icao,
+            "dest_icao": dest_icao.upper().strip(),
             "flight_number": flight_number.upper().strip(),
             "aircraft_tier": aircraft_tier,
             "passenger_contact": passenger_contact.strip(),
@@ -223,11 +225,15 @@ class LocalFogStore:
 
     def list_watches(self, icao: str | None = None) -> list[dict[str, Any]]:
         with self._lock:
-            if icao:
-                rows = self._conn.execute("SELECT payload FROM watches WHERE icao = ?", (icao,)).fetchall()
-            else:
-                rows = self._conn.execute("SELECT payload FROM watches").fetchall()
+            rows = self._conn.execute("SELECT payload FROM watches").fetchall()
         items = [json.loads(r[0]) for r in rows]
+        if icao:
+            target = icao.upper().strip()
+            items = [
+                x
+                for x in items
+                if x.get("icao") == target or x.get("dest_icao") == target
+            ]
         items.sort(key=lambda x: int(x.get("created_at", 0)), reverse=True)
         return items
 
@@ -387,6 +393,7 @@ class DynamoDBFogStore:
         aircraft_tier: str,
         passenger_contact: str,
         idempotency_key: str,
+        dest_icao: str = "",
     ) -> dict[str, Any]:
         from boto3.dynamodb.types import TypeSerializer
 
@@ -396,6 +403,7 @@ class DynamoDBFogStore:
         watch = {
             "watch_id": watch_id,
             "icao": icao,
+            "dest_icao": dest_icao.upper().strip(),
             "flight_number": flight_number.upper().strip(),
             "aircraft_tier": aircraft_tier,
             "passenger_contact": passenger_contact.strip(),
@@ -451,7 +459,12 @@ class DynamoDBFogStore:
             x.pop("pk", None)
             x.pop("sk", None)
         if icao:
-            items = [x for x in items if x.get("icao") == icao]
+            target = icao.upper().strip()
+            items = [
+                x
+                for x in items
+                if x.get("icao") == target or x.get("dest_icao") == target
+            ]
         items.sort(key=lambda x: int(x.get("created_at", 0)), reverse=True)
         return items
 

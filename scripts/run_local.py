@@ -6,7 +6,7 @@ import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -21,10 +21,12 @@ STORE = LocalFogStore(":memory:")
 class PreviewHandler(BaseHTTPRequestHandler):
     def _dispatch(self, method: str) -> None:
         parsed = urlparse(self.path)
+        qs = {k: v[0] for k, v in parse_qs(parsed.query).items() if v}
         length = int(self.headers.get("Content-Length", "0") or "0")
         body = self.rfile.read(length).decode("utf-8") if length > 0 else ""
         event = {
             "rawPath": parsed.path,
+            "queryStringParameters": qs,
             "requestContext": {"http": {"method": method}},
             "headers": {k: v for k, v in self.headers.items()},
             "body": body,

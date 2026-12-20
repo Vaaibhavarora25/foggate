@@ -15,6 +15,7 @@ from foggate.icao_parser import (
     build_bilingual_plain_text,
     build_bilingual_ssml,
     evaluate_passenger_verdict,
+    evaluate_route_verdict,
     parse_metar,
     parse_taf,
 )
@@ -143,3 +144,53 @@ def test_store_transitions_fencing_and_watch_idempotency() -> None:
     with pytest.raises(DuplicateWatchError) as exc_info:
         store.create_watch("VIDP", "6E-204", "CAT3B_JET", "passenger@example.com", "idem-w1")
     assert exc_info.value.existing_watch_id == w1["watch_id"]
+
+
+def _make_snap(icao: str, rvr_m: int, cat: str) -> dict:
+    meta = AIRPORTS[icao]
+    metar = {
+        "icao": icao,
+        "effective_rvr_m": rvr_m,
+        "cat_category": cat,
+        "cat_severity": 0 if cat == "NORMAL" else 4,
+    }
+    return {
+        "icao": icao,
+        "iata": meta["iata"],
+        "city": meta["city"],
+        "min_rvr_m": meta["min_rvr_m"],
+        "effective_rvr_m": rvr_m,
+        "cat_category": cat,
+        "taf_windows": [],
+        "hourly_burnoff": [],
+        "verdict_jet": evaluate_passenger_verdict(meta, metar, [], [], "CAT3B_JET"),
+        "verdict_regional": evaluate_passenger_verdict(meta, metar, [], [], "CAT1_REGIONAL"),
+    }
+
+
+def test_evaluate_route_verdict_corridors() -> None:
+    del_clear = _make_snap("VIDP", 2300, "NORMAL")
+    sxr_clear = _make_snap("VISR", 2000, "NORMAL")
+    sxr_fog = _make_snap("VISR", 300, "CAT_II")
+    del_fog = _make_snap("VIDP", 40, "BELOW_MINIMUMS")
+    atr_mid = _make_snap("VIAR", 350, "CAT_II")
+
+    both_ok = evaluate_route_verdict(del_clear, sxr_clear, "CAT3B_JET")
+    assert both_ok["verdict"] == "ON_TIME"
+    assert both_ok["bottleneck"] == "NONE"
+
+    dest_block = evaluate_route_verdict(del_clear, sxr_fog, "CAT3B_JET")
+    assert dest_block["verdict"] == "HIGH_DIVERSION_RISK"
+    assert dest_block["bottleneck"] == "DESTINATION"
+    assert dest_block["bottleneck_icao"] == "VISR"
+    assert "Srinagar" in dest_block["route_headline"]
+
+    both_fog = evaluate_route_verdict(del_fog, sxr_fog, "CAT3B_JET")
+    assert both_fog["verdict"] == "HIGH_DIVERSION_RISK"
+    assert both_fog["bottleneck"] == "BOTH"
+
+    jet_ok = evaluate_route_verdict(del_clear, atr_mid, "CAT3B_JET")
+    reg_block = evaluate_route_verdict(del_clear, atr_mid, "CAT1_REGIONAL")
+    assert jet_ok["verdict"] == "HOLD_CAB_ADVISORY"
+    assert reg_block["verdict"] == "HIGH_DIVERSION_RISK"
+    assert reg_block["bottleneck"] == "DESTINATION"

@@ -548,6 +548,46 @@
       flex-wrap: wrap;
     }
 
+    .dest-select {
+      appearance: none;
+      background: rgba(11, 22, 40, 0.85);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: var(--text-bright);
+      font-family: var(--font-sans);
+      font-size: 0.79rem;
+      font-weight: 700;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: border-color 0.14s ease;
+    }
+
+    .dest-select:hover,
+    .dest-select:focus {
+      outline: none;
+      border-color: var(--ice-blue);
+    }
+
+    .leadtime-note {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      margin-top: -6px;
+    }
+
+    .watch-helper {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+
+    .scope-footer {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
     .plane-pills {
       display: inline-flex;
       background: rgba(11, 22, 40, 0.85);
@@ -1196,6 +1236,16 @@
           </div>
 
           <div class="controls-right-group">
+            <select id="dest-select" class="dest-select" aria-label="Destination airport">
+              <option value="">Flying to: Origin only</option>
+              <option value="VIDP">To: Delhi (DEL)</option>
+              <option value="VICG">To: Chandigarh (IXC)</option>
+              <option value="VIAR">To: Amritsar (ATQ)</option>
+              <option value="VILK">To: Lucknow (LKO)</option>
+              <option value="VIJP">To: Jaipur (JAI)</option>
+              <option value="VISR">To: Srinagar (SXR)</option>
+            </select>
+
             <div class="plane-pills" aria-label="Aircraft type">
               <button type="button" class="plane-pill active" id="plane-jet"><span id="tierJet">Regular Flight</span></button>
               <button type="button" class="plane-pill" id="plane-regional"><span id="tierRegional">Small Plane</span></button>
@@ -1204,6 +1254,8 @@
             <button type="button" class="voice-toggle-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Voice Briefing</span></button>
           </div>
         </div>
+
+        <div class="leadtime-note">Live METAR RVR + solar burn-off spots fog holds 2-3 hrs before airline SMS.</div>
 
         <!-- 4 Horizontal Clickable Departure Window Cards -->
         <div class="window-cards-grid" id="windowCards" role="radiogroup" aria-label="Departure time window"></div>
@@ -1253,11 +1305,12 @@
             <span id="watchForm" style="display:none;"></span>
             <input type="text" class="input-field" id="watch-flight" placeholder="Flight # (e.g. 6E-204)" required />
             <input type="text" id="inputFlight" style="display:none;" />
-            <input type="text" class="input-field" id="watch-contact" placeholder="Email or WhatsApp #" required />
+            <input type="text" class="input-field" id="watch-contact" placeholder="Email or ntfy:your-topic (live phone push)" required />
             <input type="text" id="inputContact" style="display:none;" />
             <button type="submit" class="arm-btn" id="btn-arm-watch">Arm Flight Alert</button>
           </form>
 
+          <div class="watch-helper">For a real phone ping during replay, enter <code>ntfy:your-topic</code> and open ntfy.sh/your-topic or the free ntfy app.</div>
           <div class="watch-feedback" id="watchFeedback"></div>
           <div class="watches-list" id="watches-list"></div>
           <div id="watchesList" style="display:none;"></div>
@@ -1347,15 +1400,21 @@
           </div>
         </div>
       </section>
+
+      <footer class="scope-footer">
+        Live ICAO METAR/TAF (aviationweather.gov) + Open-Meteo solar burn-off + OpenSky ADS-B. Evaluates runway weather minimums across origin &amp; destination; does not track airline crew FDTL or inbound aircraft tail rotations.
+      </footer>
     </div>
   </main>
 
   <script>
     const state = {
       currentIcao: 'VIDP',
+      destIcao: '',
       planeMode: 'jet', // 'jet' | 'regional'
       scrubIndex: 0,
       airportData: null,
+      airportsByIcao: {},
       health: null,
       map: null,
       mapLayerGroup: null
@@ -1465,25 +1524,25 @@
         // Physics mapping from currentVisMeters to fog density & vertical lift
         let masterAlpha = 0.06;
         let verticalRise = 0;
-        letryScale = 1.0;
+        let ryScale = 1.0;
 
         if (v <= 250) {
           // Heavy Blackout (e.g. 50m Jan '24 Replay): dense billowing silver-blue winter fog
           const t = Math.min(1, Math.max(0, (250 - v) / 200));
           masterAlpha = 0.48 + t * 0.24;
           verticalRise = 46 + t * 34;
-          letryScale = 1.55 + t * 0.35;
+          ryScale = 1.55 + t * 0.35;
         } else if (v < 1500) {
           // Hazy (400-1499m): soft rolling ground mist across lower runway
           const t = (1500 - v) / (1500 - 250);
           masterAlpha = 0.08 + t * 0.32;
           verticalRise = t * 32;
-          letryScale = 1.05 + t * 0.4;
+          ryScale = 1.05 + t * 0.4;
         } else {
           // Clear (>= 1500m): faint whisper of low mist hugging the far treeline
           masterAlpha = 0.06;
           verticalRise = 0;
-          letryScale = 0.92;
+          ryScale = 0.92;
         }
 
         ctx.clearRect(0, 0, w, h);
@@ -1516,7 +1575,7 @@
             if (p.x < -260) p.x += wrapSpan;
 
             const bobY = Math.sin(tickCount + p.phase) * 5;
-            drawMultiLobePlume(p.x, layerY + bobY, p.rx, p.ry * letryScale, layerAlpha);
+            drawMultiLobePlume(p.x, layerY + bobY, p.rx, p.ry * ryScale, layerAlpha);
           }
         }
 
@@ -1625,12 +1684,38 @@
       return true;
     }
 
+    function getAirportReqMin(airport) {
+      if (!airport) return 175;
+      return state.planeMode === 'regional'
+        ? Math.max(Number(airport.min_rvr_m || 550), 550)
+        : Number(airport.min_rvr_m || 175);
+    }
+
+    function getActiveDest() {
+      if (!state.destIcao || state.destIcao === state.currentIcao) return null;
+      return state.airportsByIcao[state.destIcao] || null;
+    }
+
+    function getSlotVis(airport, slotIdx) {
+      if (!airport) return 5000;
+      const burnoff = Array.isArray(airport.hourly_burnoff) ? airport.hourly_burnoff : [];
+      if (slotIdx > 0 && burnoff.length > 0) {
+        const clamped = Math.min(slotIdx, burnoff.length - 1);
+        return Number(burnoff[clamped].visibility_m);
+      }
+      return Number(airport.effective_rvr_m || 0);
+    }
+
     function renderWindowCards(d, reqMin) {
       const container = document.getElementById('windowCards');
       if (!container || !d) return;
 
+      const dest = getActiveDest();
+      const destReqMin = dest ? getAirportReqMin(dest) : reqMin;
       const burnoff = Array.isArray(d.hourly_burnoff) ? d.hourly_burnoff : [];
-      const liveVisM = Number(d.effective_rvr_m || 0);
+      const liveVisM = dest
+        ? Math.min(Number(d.effective_rvr_m || 0), Number(dest.effective_rvr_m || 0))
+        : Number(d.effective_rvr_m || 0);
       const slotDefs = [
         { rawIdx: 0, title: 'Right Now', fallbackUtc: 'Live METAR' },
         { rawIdx: 3, title: '+3 hrs', fallbackUtc: '+3h Forecast' },
@@ -1643,8 +1728,8 @@
       if (liveVisM < 800 && burnoff.length > 0) {
         for (let s = 1; s < slotDefs.length; s++) {
           const clampedIdx = Math.min(slotDefs[s].rawIdx, Math.max(0, burnoff.length - 1));
-          const slotEntry = burnoff[clampedIdx];
-          const slotVis = slotEntry ? Number(slotEntry.visibility_m) : liveVisM;
+          const origVis = getSlotVis(d, clampedIdx);
+          const slotVis = dest ? Math.min(origVis, getSlotVis(dest, clampedIdx)) : origVis;
           if (slotVis >= 800) {
             bestClearSlotOrder = s;
             break;
@@ -1659,17 +1744,18 @@
           ? Math.min(slot.rawIdx, burnoff.length - 1)
           : 0;
 
-        // Slot 0 ALWAYS uses d.effective_rvr_m directly so it matches Hero 100%
-        const slotEntry = burnoff[clampedIdx];
-        const visM = orderIdx === 0
-          ? liveVisM
-          : (slotEntry ? Number(slotEntry.visibility_m) : liveVisM);
+        // Slot 0 ALWAYS uses live effective_rvr_m directly so it matches Hero 100%
+        const origVis = orderIdx === 0 ? Number(d.effective_rvr_m || 0) : getSlotVis(d, clampedIdx);
+        const destVis = dest ? (orderIdx === 0 ? Number(dest.effective_rvr_m || 0) : getSlotVis(dest, clampedIdx)) : origVis;
+        const visM = dest ? Math.min(origVis, destVis) : origVis;
+        const effectiveReq = dest ? (origVis <= destVis ? reqMin : destReqMin) : reqMin;
 
+        const slotEntry = burnoff[clampedIdx];
         const timeLabel = orderIdx === 0
           ? 'Live METAR'
           : (slotEntry && slotEntry.time_utc ? formatTimeIst(slotEntry.time_utc) : slot.fallbackUtc);
 
-        const verdict = getVerdictTagForVis(visM, reqMin);
+        const verdict = getVerdictTagForVis(visM, effectiveReq);
         const isSelected = (orderIdx === 0 && state.scrubIndex === 0) ||
                            (orderIdx > 0 && state.scrubIndex === clampedIdx);
 
@@ -1684,13 +1770,15 @@
           badgeHtml = '<span class="best-window-pill">Best Clear Window</span>';
         }
 
+        const visDisplay = dest ? (formatVisHuman(origVis) + ' / ' + formatVisHuman(destVis)) : formatVisHuman(visM);
+
         btn.innerHTML =
           '<div class="window-card-head">' +
             '<span class="window-card-title">' + slot.title + '</span>' +
             '<span class="window-card-utc">' + timeLabel + '</span>' +
           '</div>' +
           '<div class="window-card-body">' +
-            '<span class="window-card-vis">' + formatVisHuman(visM) + '</span>' +
+            '<span class="window-card-vis">' + visDisplay + '</span>' +
             '<span class="window-card-tag ' + verdict.cls + '">' + verdict.label + '</span>' +
           '</div>' +
           badgeHtml;
@@ -1708,19 +1796,22 @@
       const d = state.airportData;
       if (!d) return;
 
+      const dest = getActiveDest();
       const burnoff = Array.isArray(d.hourly_burnoff) ? d.hourly_burnoff : [];
       const idx = state.scrubIndex;
       const isFutureSlot = idx > 0 && burnoff[idx];
 
       // Slot 0 ALWAYS reads d.effective_rvr_m directly
-      const visM = isFutureSlot ? Number(burnoff[idx].visibility_m) : Number(d.effective_rvr_m);
+      const origVisM = isFutureSlot ? Number(burnoff[idx].visibility_m) : Number(d.effective_rvr_m);
+      const destVisM = dest ? (isFutureSlot ? getSlotVis(dest, idx) : Number(dest.effective_rvr_m)) : origVisM;
+      const visM = dest ? Math.min(origVisM, destVisM) : origVisM;
+
       const tempC = isFutureSlot ? Number(burnoff[idx].temp_c) : Number(d.temp_c);
       const spreadC = isFutureSlot ? Number(burnoff[idx].dew_spread_c) : Number(d.dew_point_spread_c);
       const windKt = Number(d.wind_kt || 0);
 
-      const reqMin = state.planeMode === 'regional'
-        ? Math.max(Number(d.min_rvr_m || 550), 550)
-        : Number(d.min_rvr_m || 175);
+      const reqMin = getAirportReqMin(d);
+      const destReqMin = dest ? getAirportReqMin(dest) : reqMin;
 
       // Sky background transition: +6h / +9h shifts to crisp cold winter morning slate-blue
       const heroCard = document.getElementById('heroWindowCard');
@@ -1729,13 +1820,66 @@
       }
 
       const labelCity = CITY_LABELS[d.icao] || ((d.city || d.icao) + ' Airport');
-      setElText('airportTitle', labelCity);
+      const kickerText = dest
+        ? ((d.city || d.icao).toUpperCase() + ' -> ' + (dest.city || dest.icao).toUpperCase())
+        : labelCity;
+      setElText('airportTitle', kickerText);
 
       const headlineWrap = document.getElementById('verdict-headline');
       if (headlineWrap) headlineWrap.className = 'verdict-headline';
 
+      const origHuman = formatVisHuman(origVisM);
+      const destHuman = formatVisHuman(destVisM);
       const visHuman = formatVisHuman(visM);
-      if (visM < reqMin || visM <= 120) {
+
+      if (dest) {
+        const origHold = origVisM < reqMin || origVisM <= 120;
+        const destHold = destVisM < destReqMin || destVisM <= 120;
+        const origSlow = !origHold && origVisM < 800;
+        const destSlow = !destHold && destVisM < 800;
+
+        if (origHold && destHold) {
+          setElText('heroHeadline', 'Hold your cab - ' + d.iata + ' & ' + dest.iata + ' fogged out.');
+          if (headlineWrap) headlineWrap.classList.add('crimson');
+          setElText(
+            'heroAdvice',
+            d.city + ' (' + origHuman + ', min ' + reqMin + ' m) and ' + dest.city + ' (' + destHuman + ', min ' + destReqMin + ' m) are both below minimums.'
+          );
+          setElText('verdictPill', 'ROUTE FOG HOLD');
+        } else if (origHold) {
+          setElText('heroHeadline', 'Hold your cab - ' + d.city + ' (' + d.iata + ') is fogged out.');
+          if (headlineWrap) headlineWrap.classList.add('crimson');
+          setElText(
+            'heroAdvice',
+            dest.city + ' (' + dest.iata + ') is ' + destHuman + ', but your origin ' + d.city + ' is down to ' + origHuman + ' (min ' + reqMin + ' m). Expect gate holds at ' + d.iata + '.'
+          );
+          setElText('verdictPill', 'ORIGIN FOG HOLD');
+        } else if (destHold) {
+          setElText('heroHeadline', 'Hold your cab - ' + dest.city + ' (' + dest.iata + ') is fogged out.');
+          if (headlineWrap) headlineWrap.classList.add('crimson');
+          setElText(
+            'heroAdvice',
+            d.city + ' is clear (' + origHuman + '), but your destination ' + dest.city + ' is down to ' + destHuman + ' (min ' + destReqMin + ' m). Expect a ground hold at ' + d.iata + '.'
+          );
+          setElText('verdictPill', 'DEST FOG HOLD');
+        } else if (origSlow || destSlow) {
+          const whereSlow = (origSlow && destSlow) ? (d.iata + ' & ' + dest.iata) : (origSlow ? d.city : dest.city);
+          setElText('heroHeadline', 'Leave early - fog queues at ' + whereSlow + '.');
+          if (headlineWrap) headlineWrap.classList.add('amber');
+          setElText(
+            'heroAdvice',
+            d.city + ' (' + d.iata + ') is ' + origHuman + ' and ' + dest.city + ' (' + dest.iata + ') is ' + destHuman + '. Expect low-visibility spacing delays.'
+          );
+          setElText('verdictPill', 'ROUTE FOG QUEUES');
+        } else {
+          setElText('heroHeadline', 'Both ends clear - leave on time.');
+          setElText(
+            'heroAdvice',
+            d.city + ' (' + d.iata + ') is ' + origHuman + ' and ' + dest.city + ' (' + dest.iata + ') is ' + destHuman + '. Takeoffs and landings are running smoothly.'
+          );
+          setElText('verdictPill', 'ROUTE CLEAR');
+        }
+      } else if (visM < reqMin || visM <= 120) {
         setElText('heroHeadline', 'Hold your cab - runway fogged out.');
         if (headlineWrap) headlineWrap.classList.add('crimson');
         setElText(
@@ -1762,7 +1906,7 @@
 
       setElText('action-strip-cat', formatCat(d.cat_category));
 
-      setElText('metricVis', visHuman);
+      setElText('metricVis', dest ? (d.iata + ' ' + origHuman + ' -> ' + dest.iata + ' ' + destHuman) : visHuman);
       setElText(
         'metricVisNote',
         'Runway minimum: ' + reqMin + ' m (' + (state.planeMode === 'regional' ? 'Regional' : 'Jet') + ')'
@@ -1810,7 +1954,7 @@
         setElText('voiceNote', 'Local browser speech preview (AWS mode uses Amazon Polly Aditi S3 MP3).');
       }
 
-      setElText('watch-airport-badge', d.icao + ' / ' + (d.city || '').toUpperCase());
+      setElText('watch-airport-badge', dest ? (d.icao + ' -> ' + dest.icao) : (d.icao + ' / ' + (d.city || '').toUpperCase()));
 
       updatePixelFog(visM);
       renderTechnicalDetails(d);
@@ -1912,7 +2056,10 @@
         state.health = await hRes.json();
       }
       if (aRes.ok) {
-        await aRes.json();
+        const summary = await aRes.json();
+        (summary.airports || []).forEach((ap) => {
+          if (ap && ap.icao) state.airportsByIcao[ap.icao] = ap;
+        });
       }
     }
 
@@ -1926,7 +2073,9 @@
 
       const res = await fetch('/api/airports/' + encodeURIComponent(icao));
       if (res.ok) {
-        state.airportData = await res.json();
+        const detail = await res.json();
+        state.airportData = detail;
+        if (detail && detail.icao) state.airportsByIcao[detail.icao] = detail;
         renderHero();
       }
       await loadWatches();
@@ -1943,8 +2092,12 @@
       watches.forEach((w) => {
         const chip = document.createElement('span');
         chip.className = 'watch-chip';
+        const routeTag = (w.dest_icao && w.dest_icao !== w.icao)
+          ? (w.icao + ' -> ' + w.dest_icao)
+          : (w.icao || state.currentIcao);
         chip.textContent =
-          (w.icao || state.currentIcao) + ' | ' + (w.flight_no || 'Flight') + ' -> ' + (w.contact || 'Armed');
+          routeTag + ' | ' + (w.flight_number || 'Flight') + ' -> ' +
+          (w.passenger_contact || 'Armed') + ' [' + (w.status || 'ARMED') + ']';
         list.appendChild(chip);
       });
     }
@@ -1957,6 +2110,14 @@
           if (btn && btn.dataset.icao) {
             loadAirportDetail(btn.dataset.icao);
           }
+        });
+      }
+
+      const destSelectEl = document.getElementById('dest-select');
+      if (destSelectEl) {
+        destSelectEl.addEventListener('change', () => {
+          state.destIcao = destSelectEl.value || '';
+          renderHero();
         });
       }
 
@@ -2029,11 +2190,21 @@
       const replayBtn = document.getElementById('btn-replay');
       if (replayBtn) {
         replayBtn.addEventListener('click', async () => {
-          await fetch('/api/replay', {
+          const rRes = await fetch('/api/replay', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ icao: 'VIDP', enabled: true })
           });
+          if (rRes.ok) {
+            const rb = await rRes.json();
+            if (rb && rb.icao) state.airportsByIcao[rb.icao] = rb;
+            const dispatched = Number(rb.alerts_dispatched || 0);
+            const livePushes = Number(rb.live_pushes_sent || 0);
+            if (dispatched > 0) {
+              const pushNote = livePushes > 0 ? (' - ' + livePushes + ' live phone push sent via ntfy.sh') : '';
+              setElText('watchFeedback', 'Replay dispatched ' + dispatched + ' armed alert(s)' + pushNote);
+            }
+          }
           await loadAirportDetail('VIDP');
         });
       }
@@ -2060,19 +2231,32 @@
           const contact = contactEl ? contactEl.value.trim() : '';
           if (!flightNo || !contact) return;
 
-          await fetch('/api/watches', {
+          const tier = state.planeMode === 'regional' ? 'CAT1_REGIONAL' : 'CAT3B_JET';
+          const destIcao = (state.destIcao && state.destIcao !== state.currentIcao) ? state.destIcao : '';
+          const resp = await fetch('/api/watches', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               icao: state.currentIcao,
-              flight_no: flightNo,
-              contact: contact,
-              aircraft_type: state.planeMode,
-              idempotency_key: state.currentIcao + ':' + flightNo + ':' + contact
+              dest_icao: destIcao,
+              flight_number: flightNo,
+              passenger_contact: contact,
+              aircraft_tier: tier,
+              idempotency_key: state.currentIcao + ':' + destIcao + ':' + flightNo + ':' + contact
             })
           });
+          if (resp.status === 409) {
+            setElText('watchFeedback', 'Duplicate alert blocked by idempotency guard for ' + flightNo);
+            await loadWatches();
+            return;
+          }
+          if (!resp.ok) {
+            setElText('watchFeedback', 'Could not arm alert (HTTP ' + resp.status + ')');
+            return;
+          }
           if (flightEl) flightEl.value = '';
-          setElText('watchFeedback', 'Alert armed for ' + flightNo + ' (' + state.currentIcao + ')');
+          const routeLabel = destIcao ? (state.currentIcao + ' -> ' + destIcao) : state.currentIcao;
+          setElText('watchFeedback', 'Alert armed for ' + flightNo + ' (' + routeLabel + ')');
           await loadWatches();
         });
       }
