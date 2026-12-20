@@ -447,6 +447,12 @@ def handle_api_request(
     if method == "GET" and len(parts) == 3 and parts[0] == "api" and parts[1] == "airports":
         icao = parts[2].upper()
         item = store.get_airport(icao)
+        if not item and icao in AIRPORTS:
+            for snap in snapshots_fn([icao], include_opensky=True):
+                try:
+                    item, _, _ = store.record_snapshot(snap)
+                except TransitionConflictError:
+                    item = store.get_airport(icao)
         if not item:
             return _json_resp(404, {"error": "airport_not_found", "icao": icao})
         item = _attach_fresh_urls(item, suite)
