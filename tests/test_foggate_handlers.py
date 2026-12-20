@@ -706,3 +706,88 @@ def test_corridor_replay_updates_all_airports_and_rail_hubs(monkeypatch) -> None
     assert hubs["UMB"]["effective_rvr_m"] == 350
     assert hubs["LKO"]["effective_rvr_m"] == 250
     assert hubs["JAT"]["effective_rvr_m"] == 2400
+
+
+def test_audit_fixes_triggered_by_dlq_retry_and_corridor_watch_dispatch(monkeypatch) -> None:
+    import urllib.error
+    from foggate import handlers
+
+    monkeypatch.delenv("FOGGATE_DISABLE_OUTBOUND_PUSH", raising=False)
+    monkeypatch.setattr(handlers, "assemble_rail_hub_snapshots", lambda codes=None, existing_airports=None: [])
+    handlers._clear_rail_cache()
+
+    # 1. Destination-side flight alert names triggered_by airport (VIDP), not clear origin (VIJP)
+    class _FakeResp:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    with patch("urllib.request.urlopen", return_value=_FakeResp()) as mock_open:
+        push = deliver_live_push(
+            {
+                "travel_mode": "flights",
+                "passenger_contact": "ntfy:dest-flight-test",
+                "flight_number": "6E-512",
+                "icao": "VIJP",
+                "dest_icao": "VIDP",
+                "triggered_by": "VIDP",
+                "effective_rvr_m": 50,
+                "cat_category": "CAT_IIIB",
+            }
+        )
+        assert push["delivered"] is True
+        assert b"Runway visibility at VIDP dropped to 50 m" in mock_open.call_args[0][0].data
+
+    # 2. Failed ntfy push causes alert_consumer_handler to return batchItemFailures for SQS DLQ retry
+    with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("down")):
+        out = alert_consumer_handler(
+            {
+                "Records": [
+                    {
+                        "messageId": "ntfy-fail-1",
+                        "body": json.dumps(
+                            {
+                                "passenger_contact": "ntfy:outage-topic",
+                                "flight_number": "6E-204",
+                                "icao": "VIDP",
+                                "effective_rvr_m": 50,
+                            }
+                        ),
+                    }
+                ]
+            },
+            None,
+        )
+        assert out["batchItemFailures"] == [{"itemIdentifier": "ntfy-fail-1"}]
+
+    # 3. corridor=True replay also alerts a watch armed on non-VIDP fogged hub (UMB / VICG)
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+    w = handle_api_request(
+        _ev(
+            "POST",
+            "/api/watches",
+            {
+                "icao": "UMB",
+                "travel_mode": "trains",
+                "flight_number": "12012",
+                "passenger_contact": "umb-user@example.com",
+                "idempotency_key": "idem-umb-corridor-1",
+            },
+        ),
+        store=store,
+        aws_suite=suite,
+    )
+    assert w["statusCode"] == 201
+    replay = handle_api_request(
+        _ev("POST", "/api/replay", {"icao": "VIDP", "enabled": True, "corridor": True}),
+        store=store,
+        aws_suite=suite,
+    )
+    assert replay["statusCode"] == 200
+    assert json.loads(replay["body"])["alerts_dispatched"] == 1
+    assert any(a["icao"] == "UMB" for a in suite.enqueued_alerts)

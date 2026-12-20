@@ -15,7 +15,7 @@ from foggate.store import LocalFogStore
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("FOGGATE_PORT", "8000"))
-STORE = LocalFogStore(":memory:")
+STORE = None if os.environ.get("FOGGATE_TABLE") else LocalFogStore(":memory:")
 
 
 class PreviewHandler(BaseHTTPRequestHandler):

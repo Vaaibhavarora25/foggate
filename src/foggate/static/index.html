@@ -197,7 +197,7 @@
       margin-top: 5px;
       font-family: var(--font-mono);
       font-size: 0.64rem;
-      color: rgba(203, 213, 225, 0.8);
+      color: #e2e8f0;
       text-shadow: 0 1px 8px rgba(7, 14, 28, 0.8);
     }
 
@@ -666,10 +666,10 @@
       inset: 0;
       background: linear-gradient(
         180deg,
-        rgba(7, 15, 30, 0.56) 0%,
-        rgba(7, 15, 30, 0.44) 48%,
-        rgba(7, 15, 30, 0.12) 66%,
-        rgba(7, 15, 30, 0) 78%
+        rgba(7, 15, 30, 0.62) 0%,
+        rgba(7, 15, 30, 0.54) 54%,
+        rgba(7, 15, 30, 0.24) 70%,
+        rgba(7, 15, 30, 0) 84%
       );
       pointer-events: none;
       z-index: 5;
@@ -1736,7 +1736,7 @@
 
       <!-- Conditional Replay Banner -->
       <div class="replay-banner" id="replay-banner">
-        <span id="replayBanner">Viewing Jan 14, 2024 Delhi Fog Blackout Replay</span>
+        <span id="replayBanner">Viewing Jan 14, 2024 North India Fog Wave Replay</span>
         <button type="button" class="replay-return-btn" id="btn-return-live">Return to Live Today</button>
         <button type="button" id="btnReturnLive" style="display:none;"></button>
       </div>
@@ -2080,7 +2080,7 @@
               <!-- Junction Nameplate Board (Amber Indian Railways style, dynamic station code) -->
               <rect x="64" y="48" width="34" height="7" fill="#fbbf24"/>
               <rect x="65" y="49" width="32" height="5" fill="#fbbf24" stroke="#0b1628" stroke-width="0.6"/>
-              <text id="pixelRailNameplate" x="81" y="53.2" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="4.6" font-weight="800" fill="#0b1628">CNB</text>
+              <text id="pixelRailNameplate" x="81" y="53.2" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="4.6" font-weight="800" fill="#0b1628">CNB</text>
               <!-- Platform Deck & Hanging Warm Lamps -->
               <rect x="48" y="67" width="158" height="3" fill="#94a3b8"/>
               <rect x="76" y="48" width="4" height="2" fill="#fde68a"/>
@@ -2240,10 +2240,10 @@
             </div>
 
             <div class="trip-field" id="field-aircraft">
-              <label class="trip-label">Aircraft</label>
-              <div class="plane-pills" id="plane-pills-group" aria-label="Aircraft type">
-                <button type="button" class="plane-pill active" id="plane-jet"><span id="tierJet">Regular jet</span></button>
-                <button type="button" class="plane-pill" id="plane-regional"><span id="tierRegional">Small plane</span></button>
+              <span class="trip-label" id="lbl-aircraft">Aircraft</span>
+              <div class="plane-pills" id="plane-pills-group" role="group" aria-labelledby="lbl-aircraft">
+                <button type="button" class="plane-pill active" id="plane-jet" aria-pressed="true"><span id="tierJet">Regular jet</span></button>
+                <button type="button" class="plane-pill" id="plane-regional" aria-pressed="false"><span id="tierRegional">Small plane</span></button>
               </div>
             </div>
 
@@ -2278,10 +2278,10 @@
             </div>
 
             <div class="trip-field" id="field-fresh" style="display:none;">
-              <label class="trip-label" id="lbl-conn-fresh">Updates</label>
-              <div class="plane-pills" id="rail-freshness-group" aria-label="Update freshness">
-                <button type="button" class="plane-pill active" id="rail-fresh-live" title="Recent live status update (5 min safety buffer)">Live</button>
-                <button type="button" class="plane-pill" id="rail-fresh-patchy" title="No update for over an hour (adds 25 min safety buffer)">Stale (1h+)</button>
+              <span class="trip-label" id="lbl-conn-fresh">Updates</span>
+              <div class="plane-pills" id="rail-freshness-group" role="group" aria-labelledby="lbl-conn-fresh">
+                <button type="button" class="plane-pill active" id="rail-fresh-live" aria-pressed="true" title="Recent live status update (5 min safety buffer)">Live</button>
+                <button type="button" class="plane-pill" id="rail-fresh-patchy" aria-pressed="false" title="No update for over an hour (adds 25 min safety buffer)">Stale (1h+)</button>
               </div>
             </div>
           </div>
@@ -2316,9 +2316,9 @@
 
           <form class="watch-form" id="watch-form">
             <span id="watchForm" style="display:none;"></span>
-            <input type="text" class="input-field" id="watch-flight" placeholder="Flight # (e.g. 6E-204)" required />
+            <input type="text" class="input-field" id="watch-flight" aria-label="Flight number" placeholder="Flight # (e.g. 6E-204)" required />
             <input type="text" id="inputFlight" style="display:none;" />
-            <input type="text" class="input-field" id="watch-contact" placeholder="Email or ntfy:your-topic" required />
+            <input type="text" class="input-field" id="watch-contact" aria-label="Email or ntfy topic for fog alerts" placeholder="Email or ntfy:your-topic" required />
             <input type="text" id="inputContact" style="display:none;" />
             <button type="submit" class="arm-btn" id="btn-arm-watch">Notify me</button>
           </form>
@@ -2396,38 +2396,38 @@
                     <g id="arch-node-eb">
                       <rect x="4" y="20" width="110" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
                       <text x="59" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">EventBridge</text>
-                      <text x="59" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">rate(15 min)</text>
+                      <text x="59" y="61" text-anchor="middle" fill="#94a3b8" font-family="IBM Plex Mono, monospace" font-size="9">rate(15 min)</text>
                     </g>
                     <g id="arch-node-sqs">
                       <rect x="132" y="20" width="110" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
                       <text x="187" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">SQS + DLQ</text>
-                      <text x="187" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">CW alarm &gt; 0</text>
+                      <text x="187" y="61" text-anchor="middle" fill="#94a3b8" font-family="IBM Plex Mono, monospace" font-size="9">CW alarm &gt; 0</text>
                     </g>
                     <g id="arch-node-lam">
                       <rect x="260" y="20" width="104" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
                       <text x="312" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">Lambda x6</text>
-                      <text x="312" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">Python 3.12</text>
+                      <text x="312" y="61" text-anchor="middle" fill="#94a3b8" font-family="IBM Plex Mono, monospace" font-size="9">Python 3.12</text>
                     </g>
                     <g id="arch-node-ddb">
                       <rect x="382" y="20" width="136" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
                       <text x="450" y="43" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">DynamoDB</text>
-                      <text x="450" y="59" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="8.6">epoch lock / 409</text>
-                      <text id="arch-badge-ddb" x="450" y="88" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" style="opacity:0;">1/49 FENCED</text>
+                      <text x="450" y="59" text-anchor="middle" fill="#94a3b8" font-family="IBM Plex Mono, monospace" font-size="8.6">epoch lock / 409</text>
+                      <text id="arch-badge-ddb" x="450" y="88" text-anchor="middle" fill="#6ee7b7" font-family="IBM Plex Mono, monospace" font-size="8.5" font-weight="700" style="opacity:0;">1/49 FENCED</text>
                     </g>
                     <g id="arch-node-sfn">
                       <rect x="536" y="20" width="122" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
                       <text x="597" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">Step Functions</text>
-                      <text x="597" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">retry/backoff</text>
+                      <text x="597" y="61" text-anchor="middle" fill="#94a3b8" font-family="IBM Plex Mono, monospace" font-size="9">retry/backoff</text>
                     </g>
                     <g id="arch-node-polly">
                       <rect x="676" y="20" width="118" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
                       <text x="735" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">Polly + S3</text>
-                      <text x="735" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="8.8">Aditi AES256 7d</text>
+                      <text x="735" y="61" text-anchor="middle" fill="#94a3b8" font-family="IBM Plex Mono, monospace" font-size="8.8">Aditi AES256 7d</text>
                     </g>
                     <g id="arch-node-apigw">
                       <rect x="812" y="20" width="104" height="56" rx="8" fill="#0e1e38" stroke="#334155" stroke-width="1.5"/>
                       <text x="864" y="44" text-anchor="middle" fill="#e2e8f0" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700">API GW v2</text>
-                      <text x="864" y="61" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9">HTTP / JSON</text>
+                      <text x="864" y="61" text-anchor="middle" fill="#94a3b8" font-family="IBM Plex Mono, monospace" font-size="9">HTTP / JSON</text>
                     </g>
                   </svg>
                   <div style="margin-top:8px;font-family:var(--font-mono);font-size:0.68rem;color:var(--text-secondary);letter-spacing:0.02em;">
@@ -2532,16 +2532,16 @@
     const RAIL_HUB_ORDER = ['NDLS', 'CNB', 'PRYJ', 'UMB', 'LKO', 'PNBE', 'AGC', 'ASR', 'JP', 'JAT'];
 
     const RAIL_HUB_META = {
-      NDLS: { code: 'NDLS', short: 'New Delhi', name: 'New Delhi', metarIcao: 'VIDP', platforms: 16, transferMin: 18, backups: ['12004 Swarna Shatabdi (+2h, ref)', '22436 Vande Bharat Exp (+3h, ref)'] },
-      CNB:  { code: 'CNB',  short: 'Kanpur',    name: 'Kanpur Central', metarIcao: '', platforms: 10, transferMin: 14, backups: ['12302 Howrah Rajdhani (+2h, ref)', '12418 Prayagraj Exp (+3h, ref)'] },
-      PRYJ: { code: 'PRYJ', short: 'Prayagraj', name: 'Prayagraj Jn', metarIcao: '', platforms: 10, transferMin: 14, backups: ['22436 Varanasi Vande Bharat (+2h, ref)', '12310 Rajdhani Exp (+3h, ref)'] },
-      UMB:  { code: 'UMB',  short: 'Ambala',    name: 'Ambala Cantt', metarIcao: 'VICG', platforms: 7, transferMin: 11, backups: ['12012 Kalka Shatabdi (+2h, ref)', '12058 Jan Shatabdi (+3h, ref)'] },
-      LKO:  { code: 'LKO',  short: 'Lucknow',   name: 'Lucknow NR', metarIcao: 'VILK', platforms: 9, transferMin: 12, backups: ['82502 Tejas Express (+2h, ref)', '12420 Gomti Express (+3h, ref)'] },
-      PNBE: { code: 'PNBE', short: 'Patna',     name: 'Patna Jn', metarIcao: 'VEPT', platforms: 10, transferMin: 14, backups: ['12394 Sampoorna Kranti (+2h, ref)', '12310 Tejas Rajdhani (+3h, ref)'] },
-      AGC:  { code: 'AGC',  short: 'Agra',      name: 'Agra Cantt', metarIcao: 'VIAG', platforms: 6, transferMin: 10, backups: ['12050 Gatimaan Express (+2h, ref)', '20172 Vande Bharat (+3h, ref)'] },
-      ASR:  { code: 'ASR',  short: 'Amritsar',  name: 'Amritsar Jn', metarIcao: 'VIAR', platforms: 7, transferMin: 10, backups: ['12030 Swarna Shatabdi (+2h, ref)', '12498 Shan-e-Punjab (+3h, ref)'] },
-      JP:   { code: 'JP',   short: 'Jaipur',    name: 'Jaipur Jn', metarIcao: 'VIJP', platforms: 7, transferMin: 10, backups: ['12016 Ajmer Shatabdi (+2h, ref)', '12986 Double Decker (+3h, ref)'] },
-      JAT:  { code: 'JAT',  short: 'Jammu',     name: 'Jammu Tawi', metarIcao: 'VIJU', platforms: 3, transferMin: 10, backups: ['22440 Katra Vande Bharat (+3h, ref)', '12426 Jammu Rajdhani (+4h, ref)'] }
+      NDLS: { code: 'NDLS', short: 'New Delhi', name: 'New Delhi', metarIcao: 'VIDP', platforms: 16, transferMin: 18, backups: ['12004 Swarna Shatabdi (~2h later)', '22436 Vande Bharat Exp (~3h later)'] },
+      CNB:  { code: 'CNB',  short: 'Kanpur',    name: 'Kanpur Central', metarIcao: '', platforms: 10, transferMin: 14, backups: ['12302 Howrah Rajdhani (~2h later)', '12418 Prayagraj Exp (~3h later)'] },
+      PRYJ: { code: 'PRYJ', short: 'Prayagraj', name: 'Prayagraj Jn', metarIcao: '', platforms: 10, transferMin: 14, backups: ['22436 Varanasi Vande Bharat (~2h later)', '12310 Rajdhani Exp (~3h later)'] },
+      UMB:  { code: 'UMB',  short: 'Ambala',    name: 'Ambala Cantt', metarIcao: 'VICG', platforms: 7, transferMin: 11, backups: ['12012 Kalka Shatabdi (~2h later)', '12058 Jan Shatabdi (~3h later)'] },
+      LKO:  { code: 'LKO',  short: 'Lucknow',   name: 'Lucknow NR', metarIcao: 'VILK', platforms: 9, transferMin: 12, backups: ['82502 Tejas Express (~2h later)', '12420 Gomti Express (~3h later)'] },
+      PNBE: { code: 'PNBE', short: 'Patna',     name: 'Patna Jn', metarIcao: 'VEPT', platforms: 10, transferMin: 14, backups: ['12394 Sampoorna Kranti (~2h later)', '12310 Tejas Rajdhani (~3h later)'] },
+      AGC:  { code: 'AGC',  short: 'Agra',      name: 'Agra Cantt', metarIcao: 'VIAG', platforms: 6, transferMin: 10, backups: ['12050 Gatimaan Express (~2h later)', '20172 Vande Bharat (~3h later)'] },
+      ASR:  { code: 'ASR',  short: 'Amritsar',  name: 'Amritsar Jn', metarIcao: 'VIAR', platforms: 7, transferMin: 10, backups: ['12030 Swarna Shatabdi (~2h later)', '12498 Shan-e-Punjab (~3h later)'] },
+      JP:   { code: 'JP',   short: 'Jaipur',    name: 'Jaipur Jn', metarIcao: 'VIJP', platforms: 7, transferMin: 10, backups: ['12016 Ajmer Shatabdi (~2h later)', '12986 Double Decker (~3h later)'] },
+      JAT:  { code: 'JAT',  short: 'Jammu',     name: 'Jammu Tawi', metarIcao: 'VIJU', platforms: 3, transferMin: 10, backups: ['22440 Katra Vande Bharat (~3h later)', '12426 Jammu Rajdhani (~4h later)'] }
     };
 
     const ICAO_TO_RAIL_CODE = {
@@ -2678,7 +2678,7 @@
       const alertAction = margin < 0 ? 'REBOOK_NOW' : (margin < 15 ? 'WARN_EARLY' : 'HOLD_SILENT');
       const mathHtml = formatRailBreakdownHtml(layover, delayMin, transferR.transferMin, transferR.short, staleBuf, margin, alertAction, delaySource, 'gap');
       const kicker = destR
-        ? (origR.name.toUpperCase() + ' -> ' + destR.name.toUpperCase())
+        ? (origR.name.toUpperCase() + ' \u2192 ' + destR.name.toUpperCase())
         : (origR.name.toUpperCase() + ' (' + origR.code + ')');
       const backups = transferR.backups.join(' \u00B7 ');
       if (margin < 0) {
@@ -3292,7 +3292,7 @@
       if (chosen) {
         const ist = formatTimeIst(chosen);
         if (state.travelMode === 'trains') {
-          const rShort = 'Rail Advisory: Fog clears around ~' + ist + ' - plan a later train if connection is tight.';
+          const rShort = 'Rail Advisory: Fog clears around ~' + ist + ' \u2014 plan a later train if connection is tight.';
           return { active: true, text: rShort, shortText: rShort };
         }
         const shortText = 'Cab Advisory: Hold leaving until ~' + ist + '.';
@@ -3518,13 +3518,15 @@
           badgeHtml = '<span class="best-window-note">Best clear window</span>';
         }
 
+        const fmtCompact = (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'km' : Math.round(v) + 'm');
         const visDisplay = dest
           ? (origVis >= 1000 && destVis >= 1000
-              ? ((origVis / 1000).toFixed(1) + '/' + (destVis / 1000).toFixed(1) + ' km')
-              : ((origVis >= 1000 ? ((origVis / 1000).toFixed(1) + 'k') : (Math.round(origVis) + 'm')) +
-                 '/' +
-                 (destVis >= 1000 ? ((destVis / 1000).toFixed(1) + 'k') : (Math.round(destVis) + 'm'))))
+              ? ((origVis / 1000).toFixed(1) + '\u2009\u2192\u2009' + (destVis / 1000).toFixed(1) + 'km')
+              : (fmtCompact(origVis) + '\u2009\u2192\u2009' + fmtCompact(destVis)))
           : formatVisHuman(visM);
+        if (dest) {
+          btn.title = (d.short_label || d.city || d.icao) + ' ' + formatVisHuman(origVis) + ' \u2192 ' + (dest.short_label || dest.city || dest.icao) + ' ' + formatVisHuman(destVis);
+        }
 
         btn.innerHTML =
           '<div class="window-card-head">' +
@@ -3774,7 +3776,7 @@
 
       const labelCity = CITY_LABELS[d.icao] || ((d.city || d.icao) + ' Airport');
       const kickerText = dest
-        ? ((d.city || d.icao).toUpperCase() + ' -> ' + (dest.city || dest.icao).toUpperCase())
+        ? ((d.city || d.icao).toUpperCase() + ' \u2192 ' + (dest.city || dest.icao).toUpperCase())
         : labelCity;
       setElText('airportTitle', kickerText);
 
@@ -3844,7 +3846,7 @@
         const destSlow = !destHold && destVisM < 800;
 
         if (origHold && destHold) {
-          setElText('heroHeadline', 'Hold your cab - ' + d.iata + ' & ' + dest.iata + ' fogged out.');
+          setElText('heroHeadline', 'Hold your cab \u2014 ' + d.iata + ' & ' + dest.iata + ' fogged out.');
           if (headlineWrap) headlineWrap.classList.add('crimson');
           setElText(
             'heroAdvice',
@@ -3852,7 +3854,7 @@
           );
           setElText('verdictPill', 'ROUTE FOG HOLD');
         } else if (origHold) {
-          setElText('heroHeadline', 'Hold your cab - ' + d.city + ' is fogged out.');
+          setElText('heroHeadline', 'Hold your cab \u2014 ' + d.city + ' is fogged out.');
           if (headlineWrap) headlineWrap.classList.add('crimson');
           setElText(
             'heroAdvice',
@@ -3860,7 +3862,7 @@
           );
           setElText('verdictPill', 'ORIGIN FOG HOLD');
         } else if (destHold) {
-          setElText('heroHeadline', 'Hold your cab - ' + dest.city + ' is fogged out.');
+          setElText('heroHeadline', 'Hold your cab \u2014 ' + dest.city + ' is fogged out.');
           if (headlineWrap) headlineWrap.classList.add('crimson');
           setElText(
             'heroAdvice',
@@ -3869,7 +3871,7 @@
           setElText('verdictPill', 'DEST FOG HOLD');
         } else if (origSlow || destSlow) {
           const whereSlow = (origSlow && destSlow) ? (d.city + ' & ' + dest.city) : (origSlow ? d.city : dest.city);
-          setElText('heroHeadline', 'Leave early - fog queues at ' + whereSlow + '.');
+          setElText('heroHeadline', 'Leave early \u2014 fog queues at ' + whereSlow + '.');
           if (headlineWrap) headlineWrap.classList.add('amber');
           setElText(
             'heroAdvice',
@@ -3877,7 +3879,7 @@
           );
           setElText('verdictPill', 'ROUTE FOG QUEUES');
         } else {
-          setElText('heroHeadline', 'Both ends clear - leave on time.');
+          setElText('heroHeadline', 'Both ends clear \u2014 leave on time.');
           setElText(
             'heroAdvice',
             d.city + ' (' + origHuman + ') and ' + dest.city + ' (' + destHuman + ') are running smoothly.'
@@ -3885,7 +3887,7 @@
           setElText('verdictPill', 'ROUTE CLEAR');
         }
       } else if (visM < reqMin || visM <= 120) {
-        setElText('heroHeadline', 'Hold your cab - runway fogged out.');
+        setElText('heroHeadline', 'Hold your cab \u2014 runway fogged out.');
         if (headlineWrap) headlineWrap.classList.add('crimson');
         const floorText = visM < reqMin
           ? ('below ' + reqMin + ' m limit')
@@ -3899,7 +3901,7 @@
         );
         setElText('verdictPill', 'DENSE FOG HOLD');
       } else if (visM < 800) {
-        setElText('heroHeadline', 'Leave 60 mins early - fog queues building.');
+        setElText('heroHeadline', 'Leave 60 mins early \u2014 fog queues building.');
         if (headlineWrap) headlineWrap.classList.add('amber');
         setElText(
           'heroAdvice',
@@ -3948,9 +3950,9 @@
             'replayBanner',
             destReplay && !origReplay
               ? (isTrainMode
-                  ? 'Viewing Jan 14, 2024 Delhi Blackout Replay as transfer (' + origTag + ' -> NDLS)'
-                  : 'Viewing Jan 14, 2024 Delhi Blackout Replay as destination (' + origTag + ' -> DEL)')
-              : 'Viewing Jan 14, 2024 Delhi Fog Blackout Replay'
+                  ? 'Viewing Jan 14, 2024 North India Fog Replay (Transfer: NDLS)'
+                  : 'Viewing Jan 14, 2024 North India Fog Replay (Destination: DEL)')
+              : 'Viewing Jan 14, 2024 North India Fog Wave Replay (Corridor)'
           );
         } else {
           replayBanner.classList.remove('visible');
@@ -4435,7 +4437,7 @@
           modeTrainsBtn.classList.toggle('active', tr);
           modeTrainsBtn.setAttribute('aria-selected', String(tr));
         }
-        if (planeGroup) planeGroup.style.display = tr ? 'none' : 'inline-flex';
+        if (planeGroup) planeGroup.style.display = tr ? 'none' : 'grid';
         syncLayoverControlsVisibility();
         if (airportSvg) airportSvg.style.display = tr ? 'none' : 'block';
         if (railSvg) railSvg.style.display = tr ? 'block' : 'none';
@@ -4450,7 +4452,8 @@
         );
         if (armBtn) armBtn.textContent = 'Notify me';
         if (watchFlightInput) {
-          watchFlightInput.placeholder = tr ? 'Train # (e.g. 12004 -> 12420)' : 'Flight # (e.g. 6E-204)';
+          watchFlightInput.placeholder = tr ? 'Train # (e.g. 12004 \u2192 12420)' : 'Flight # (e.g. 6E-204)';
+          watchFlightInput.setAttribute('aria-label', tr ? 'Train number' : 'Flight number');
         }
         renderCityPills();
         refreshDestLabels();
@@ -4516,13 +4519,17 @@
         railLiveBtn.addEventListener('click', () => {
           state.railDataAgeMin = 5;
           railLiveBtn.classList.add('active');
+          railLiveBtn.setAttribute('aria-pressed', 'true');
           railPatchyBtn.classList.remove('active');
+          railPatchyBtn.setAttribute('aria-pressed', 'false');
           renderHero();
         });
         railPatchyBtn.addEventListener('click', () => {
           state.railDataAgeMin = 75;
           railPatchyBtn.classList.add('active');
+          railPatchyBtn.setAttribute('aria-pressed', 'true');
           railLiveBtn.classList.remove('active');
+          railLiveBtn.setAttribute('aria-pressed', 'false');
           renderHero();
         });
       }
@@ -4534,7 +4541,8 @@
         jetBtn.addEventListener('click', () => {
           state.planeMode = 'jet';
           jetBtn.classList.add('active');
-          if (regBtn) regBtn.classList.remove('active');
+          jetBtn.setAttribute('aria-pressed', 'true');
+          if (regBtn) { regBtn.classList.remove('active'); regBtn.setAttribute('aria-pressed', 'false'); }
           renderHero();
         });
       }
@@ -4543,7 +4551,8 @@
         regBtn.addEventListener('click', () => {
           state.planeMode = 'regional';
           regBtn.classList.add('active');
-          if (jetBtn) jetBtn.classList.remove('active');
+          regBtn.setAttribute('aria-pressed', 'true');
+          if (jetBtn) { jetBtn.classList.remove('active'); jetBtn.setAttribute('aria-pressed', 'false'); }
           renderHero();
         });
       }

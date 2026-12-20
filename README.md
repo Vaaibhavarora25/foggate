@@ -70,11 +70,11 @@ flowchart LR
 - `scripts/verify_localstack.py` - LocalStack end-to-end verification (DynamoDB conditional fencing, SQS+DLQ, S3)
 - `eval/transition_race_bench.py` - 50-thread concurrency benchmark
 - `.github/workflows/ci.yml` - GitHub Actions CI (`pytest`, 50-thread race bench, `compileall`, JS `node --check`)
-- **`tests/`** - 30 unit and handler tests (`pytest`)
+- **`tests/`** - 31 unit and handler tests (`pytest`)
 
 ## Verification results
 
-- **`pytest -v`:** 30 passed (METAR/TAF boundaries, sub-zero temps, jet vs regional divergence, flight corridors, connecting flight layover & reported delay policy, 10 rail hubs, rail `HOLD_SILENT`/`WARN_EARLY`/`REBOOK_NOW` transitions across `Live` vs `Stale` freshness, multi-hub corridor Jan '24 replay across 6 airports & 10 rail hubs, `NDLS -> CNB` watch idempotency & replay dispatch, destination-side `CNB -> NDLS` origin preservation, `VICG -> UMB` live push formatting with backup service note, paginated DynamoDB scans, `FOGGATE_AWS_REGION` health override, and concurrency race endpoint).
+- **`pytest -v`:** 31 passed (METAR/TAF boundaries, sub-zero temps, jet vs regional divergence, flight corridors, connecting flight layover & reported delay policy, 10 rail hubs, rail `HOLD_SILENT`/`WARN_EARLY`/`REBOOK_NOW` transitions across `Live` vs `Stale` freshness, multi-hub corridor Jan '24 replay across 6 airports & 10 rail hubs, destination-side `triggered_by` flight push accuracy, SQS `batchItemFailures` retry on `ntfy` transport failure, corridor-wide watch dispatch, `NDLS -> CNB` watch idempotency & replay dispatch, destination-side `CNB -> NDLS` origin preservation, `VICG -> UMB` live push formatting with backup service note, paginated DynamoDB scans, `FOGGATE_AWS_REGION` health override, and concurrency race endpoint).
 - **50-thread race benchmark (`eval/transition_race_bench.py` / `POST /api/bench/race`):** `1` transition lock winner (`49` fenced), `1` watch idempotency winner (`49` duplicates blocked), `passed: true`.
 - **Live Vercel verification (`https://foggate.vercel.app`):** `GET /` (`200`), `GET /api/health` (`200`), `GET /api/airports` (`6` live hubs), `GET /api/rail/hubs` (`10` live junctions), and `POST /api/rail/connection` (`200`).
 - **Live AWS `ap-southeast-2` verification (Dec 17):** `GET /api/health` (`store_backend: "dynamodb"`), `POST /api/ingest` (`6.85 s`, all 6 live hubs), duplicate `POST /api/watches` (`201` -> `409`), and `POST /api/replay` (`Step Functions SUCCEEDED`, Polly `Aditi` S3 MP3 `167,123` bytes `audio/mpeg`, watch marked `ALERTED`).

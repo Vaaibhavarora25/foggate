@@ -38,6 +38,8 @@ from foggate.store import (
 
 STATIC_HTML_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 _LOCAL_STORE: LocalFogStore | None = None
+_DDB_STORE: DynamoDBFogStore | None = None
+_DDB_STORE_KEY: tuple[str, str, str] | None = None
 _RAIL_HUBS_CACHE: dict[str, Any] = {"ts": 0.0, "hubs": {}}
 _RAIL_HUBS_TTL_S = 300.0
 
@@ -83,11 +85,17 @@ def _get_rail_hubs_map(
 
 
 def get_store() -> Any:
-    """Use DynamoDBFogStore when FOGGATE_TABLE is set, else LocalFogStore."""
-    global _LOCAL_STORE
+    """Use cached DynamoDBFogStore when FOGGATE_TABLE is set, else LocalFogStore."""
+    global _LOCAL_STORE, _DDB_STORE, _DDB_STORE_KEY
     table = os.environ.get("FOGGATE_TABLE", "")
     if table:
-        return DynamoDBFogStore(table_name=table, region_name=os.environ.get("AWS_REGION", "ap-southeast-2"))
+        region = os.environ.get("FOGGATE_AWS_REGION") or os.environ.get("AWS_REGION", "ap-southeast-2")
+        endpoint = os.environ.get("AWS_ENDPOINT_URL", "")
+        key = (table, region, endpoint)
+        if _DDB_STORE is None or _DDB_STORE_KEY != key:
+            _DDB_STORE = DynamoDBFogStore(table_name=table, region_name=region)
+            _DDB_STORE_KEY = key
+        return _DDB_STORE
     if _LOCAL_STORE is None:
         _LOCAL_STORE = LocalFogStore(os.environ.get("FOGGATE_LOCAL_DB", ":memory:"))
     return _LOCAL_STORE
@@ -207,7 +215,7 @@ def handle_api_request(
                 "service": "foggate",
                 "status": "ok",
                 "region": suite.region_name,
-                "store_backend": "dynamodb" if os.environ.get("FOGGATE_TABLE") else "local-sqlite",
+                "store_backend": "dynamodb" if isinstance(store, DynamoDBFogStore) else "local-sqlite",
                 "sfn_configured": bool(suite.sfn_arn),
                 "polly_voice": "Aditi",
                 "eventbridge_schedule": "rate(15 minutes)",
@@ -260,10 +268,17 @@ def handle_api_request(
         icao = str(RAIL_HUBS[raw_code]["metar_icao"] or "VIDP") if raw_code in RAIL_HUBS else raw_code
         if icao not in AIRPORTS:
             return _json_resp(400, {"error": "unknown_icao", "icao": raw_code})
-        snap = build_historical_replay_snapshot(icao)
-        stored, _, _ = store.record_snapshot(snap, force_transition=True)
+        is_corridor = bool(body.get("corridor", False))
+        corridor_snaps: list[dict[str, Any]] = build_corridor_replay_snapshots() if is_corridor else []
+        if is_corridor and icao != "VIDP":
+            snap = next((s for s in corridor_snaps if s["icao"] == icao), build_historical_replay_snapshot(icao))
+        else:
+            snap = build_historical_replay_snapshot(icao)
+        try:
+            stored, _, _ = store.record_snapshot(snap, force_transition=True)
+        except TransitionConflictError:
+            return _json_resp(409, {"error": "transition_conflict", "icao": icao})
         _clear_rail_cache()
-        # Synthesize briefing synchronously as well so UI/caller gets an immediate playable URL even while SFN runs async
         ssml = build_bilingual_ssml(stored)
         polly_key, polly_url = suite.synthesize_aditi_ssml_to_s3(
             stored["icao"], int(stored["state_epoch"]), ssml
@@ -278,6 +293,8 @@ def handle_api_request(
                     "effective_rvr_m": int(stored["effective_rvr_m"]),
                     "prev_cat": stored.get("prev_cat", "NONE"),
                     "is_replay": True,
+                    "polly_key": polly_key,
+                    "polly_url": polly_url,
                 }
             )
             dispatch_out = {}
@@ -289,6 +306,8 @@ def handle_api_request(
                     "cat_category": stored["cat_category"],
                     "effective_rvr_m": int(stored["effective_rvr_m"]),
                     "is_replay": True,
+                    "polly_key": polly_key,
+                    "polly_url": polly_url,
                 },
                 store=store,
                 aws_suite=suite,
@@ -301,9 +320,11 @@ def handle_api_request(
             updated["live_pushes_sent"] = dispatch_out.get("live_pushes_sent", 0)
         if arn:
             updated["sfn_status"] = suite.describe_execution(arn)
-        if bool(body.get("corridor", False)):
+        if is_corridor:
             corridor_list: list[dict[str, Any]] = [dict(updated)]
-            for csnap in build_corridor_replay_snapshots():
+            extra_dispatched = 0
+            extra_pushes = 0
+            for csnap in corridor_snaps:
                 if csnap["icao"] == stored["icao"]:
                     continue
                 try:
@@ -313,6 +334,27 @@ def handle_api_request(
                     existing_c = store.get_airport(csnap["icao"])
                     if existing_c:
                         corridor_list.append(_attach_fresh_urls(existing_c, suite))
+                        cstored = existing_c
+                    else:
+                        continue
+                if not suite.sfn_arn and int(csnap.get("effective_rvr_m", 5000)) < 800:
+                    c_out = handle_sfn_dispatch(
+                        {
+                            "icao": csnap["icao"],
+                            "state_epoch": int(cstored.get("state_epoch", 1)),
+                            "cat_category": csnap["cat_category"],
+                            "effective_rvr_m": int(csnap["effective_rvr_m"]),
+                            "is_replay": True,
+                            "polly_url": polly_url,
+                        },
+                        store=store,
+                        aws_suite=suite,
+                    )
+                    extra_dispatched += int(c_out.get("alerts_dispatched", 0))
+                    extra_pushes += int(c_out.get("live_pushes_sent", 0))
+            if not suite.sfn_arn:
+                updated["alerts_dispatched"] = int(updated.get("alerts_dispatched", 0)) + extra_dispatched
+                updated["live_pushes_sent"] = int(updated.get("live_pushes_sent", 0)) + extra_pushes
             _clear_rail_cache()
             updated["corridor_airports"] = corridor_list
         return _json_resp(200, updated)
@@ -590,7 +632,12 @@ def handle_sfn_briefing(
     snap = store.get_airport(icao) or event
     ssml = build_bilingual_ssml(snap)
     epoch = int(event.get("state_epoch", snap.get("state_epoch", 1)))
-    polly_key, polly_url = suite.synthesize_aditi_ssml_to_s3(icao, epoch, ssml)
+    polly_key = str(event.get("polly_key") or "")
+    polly_url = str(event.get("polly_url") or "")
+    if not polly_key:
+        polly_key, polly_url = suite.synthesize_aditi_ssml_to_s3(icao, epoch, ssml)
+    elif not polly_url:
+        polly_url = suite.presign_audio_key(polly_key)
     if store.get_airport(icao):
         store.attach_briefing(icao, polly_key, "")
     return {
@@ -677,6 +724,13 @@ def alert_consumer_handler(event: dict[str, Any], context: Any) -> dict[str, Any
         try:
             body = json.loads(rec.get("body", "{}"))
             push_res = deliver_live_push(body)
+            if (
+                push_res.get("provider") == "ntfy"
+                and not push_res.get("delivered")
+                and push_res.get("reason") != "invalid_topic"
+            ):
+                failures.append({"itemIdentifier": msg_id})
+                continue
             print(
                 json.dumps(
                     {

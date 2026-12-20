@@ -65,7 +65,7 @@ Resources:
     Type: AWS::SQS::Queue
     Properties:
       QueueName: !Sub '${AWS::StackName}-ingest-queue'
-      VisibilityTimeout: 60
+      VisibilityTimeout: 180
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt FogGateIngestDLQ.Arn
         maxReceiveCount: 3
@@ -80,7 +80,7 @@ Resources:
     Type: AWS::SQS::Queue
     Properties:
       QueueName: !Sub '${AWS::StackName}-alert-queue'
-      VisibilityTimeout: 60
+      VisibilityTimeout: 90
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt FogGateAlertDLQ.Arn
         maxReceiveCount: 3
@@ -207,7 +207,7 @@ Resources:
                 "Resource": "${BriefingArn}",
                 "Retry": [
                   {
-                    "ErrorEquals": ["States.TaskFailed"],
+                    "ErrorEquals": ["States.TaskFailed", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
                     "IntervalSeconds": 2,
                     "MaxAttempts": 2,
                     "BackoffRate": 2.0
@@ -220,7 +220,7 @@ Resources:
                 "Resource": "${DispatchArn}",
                 "Retry": [
                   {
-                    "ErrorEquals": ["States.TaskFailed"],
+                    "ErrorEquals": ["States.TaskFailed", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
                     "IntervalSeconds": 2,
                     "MaxAttempts": 2,
                     "BackoffRate": 2.0

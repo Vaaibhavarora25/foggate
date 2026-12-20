@@ -457,11 +457,15 @@ class DynamoDBFogStore:
         except self._ClientError as exc:
             code = exc.response.get("Error", {}).get("Code", "")
             if code in ("TransactionCanceledException", "ConditionalCheckFailedException"):
-                existing = self._table.get_item(
-                    Key={"pk": f"IDEMP#{idempotency_key}", "sk": "LOCK"}
-                ).get("Item")
-                if existing:
-                    raise DuplicateWatchError(str(existing["watch_id"])) from exc
+                for attempt in range(3):
+                    existing = self._table.get_item(
+                        Key={"pk": f"IDEMP#{idempotency_key}", "sk": "LOCK"},
+                        ConsistentRead=True,
+                    ).get("Item")
+                    if existing:
+                        raise DuplicateWatchError(str(existing["watch_id"])) from exc
+                    if attempt < 2:
+                        time.sleep(0.03)
                 raise FogStoreError("Watch write conflict") from exc
             raise
 

@@ -152,31 +152,78 @@ def run_localstack_verification(workers: int = 20) -> dict[str, Any]:
             else:
                 watch_dups += 1
 
-    # 3. Real SQS alert enqueue + receive round-trip
+    # 3. Real SQS alert enqueue + receive round-trip with exact payload check
+    sqs.purge_queue(QueueUrl=alert_url) if False else None
+    sentinel = f"smoke-{int(time.time() * 1000)}"
     test_payload = {
         "icao": "VIDP",
         "dest_icao": "VISR",
         "effective_rvr_m": 50,
         "cat_category": "CAT_IIIB",
         "flight_number": "6E-204",
+        "sentinel": sentinel,
     }
     sqs.send_message(QueueUrl=alert_url, MessageBody=json.dumps(test_payload))
-    received = sqs.receive_message(QueueUrl=alert_url, MaxNumberOfMessages=1, WaitTimeSeconds=2)
-    messages = received.get("Messages", [])
-    sqs_ok = len(messages) == 1
-    if messages:
-        sqs.delete_message(QueueUrl=alert_url, ReceiptHandle=messages[0]["ReceiptHandle"])
+    sqs_ok = False
+    for _ in range(5):
+        received = sqs.receive_message(QueueUrl=alert_url, MaxNumberOfMessages=10, WaitTimeSeconds=1)
+        messages = received.get("Messages", [])
+        if not messages:
+            break
+        for msg in messages:
+            sqs.delete_message(QueueUrl=alert_url, ReceiptHandle=msg["ReceiptHandle"])
+            try:
+                parsed = json.loads(msg["Body"])
+                if parsed.get("sentinel") == sentinel:
+                    sqs_ok = True
+            except Exception:
+                pass
+        if sqs_ok:
+            break
 
-    # 4. S3 bucket smoke test
+    # 4. S3 bucket write + read + real presigned URL verification
+    from foggate.aws_services import AwsServiceSuite
+    from foggate.handlers import alert_consumer_handler, handle_api_request
+
     s3_key = "briefings/VIDP/localstack-smoke.txt"
     s3.put_object(Bucket=bucket_name, Key=s3_key, Body=b"foggate-ok", ContentType="text/plain")
     s3_obj = s3.get_object(Bucket=bucket_name, Key=s3_key)
     s3_ok = s3_obj["Body"].read() == b"foggate-ok"
+    suite = AwsServiceSuite(region_name=region, bucket_name=bucket_name, ingest_queue_url=ingest_url, alert_queue_url=alert_url)
+    presigned = suite.presign_audio_key(s3_key)
+    presign_ok = bool(presigned and s3_key in presigned and ("X-Amz-Signature" in presigned or "Signature=" in presigned))
+
+    # 5. FogGate API handlers live against LocalStack DynamoDB + poison-message DLQ check
+    os.environ["FOGGATE_TABLE"] = table_name
+    os.environ["FOGGATE_AWS_REGION"] = region
+    health_resp = handle_api_request({"rawPath": "/api/health", "requestContext": {"http": {"method": "GET"}}}, store=store)
+    health_body = json.loads(health_resp["body"])
+    health_ok = health_resp["statusCode"] == 200 and health_body.get("store_backend") == "dynamodb"
+
+    api_idem = f"api-ls-{int(time.time() * 1000)}"
+    w_ev = {
+        "rawPath": "/api/watches",
+        "requestContext": {"http": {"method": "POST"}},
+        "body": json.dumps({
+            "icao": "VIDP",
+            "dest_icao": "VISR",
+            "flight_number": "AI-825",
+            "passenger_contact": "ls-check@example.com",
+            "idempotency_key": api_idem,
+        }),
+    }
+    w1 = handle_api_request(w_ev, store=store, aws_suite=suite)
+    w2 = handle_api_request(w_ev, store=store, aws_suite=suite)
+    api_idemp_ok = w1["statusCode"] == 201 and w2["statusCode"] == 409
+
+    poison_out = alert_consumer_handler({"Records": [{"messageId": "poison-1", "body": "{bad-json"}]}, None)
+    dlq_retry_ok = poison_out.get("batchItemFailures") == [{"itemIdentifier": "poison-1"}]
 
     result = {
         "endpoint_url": endpoint_url,
         "region": region,
         "table": table_name,
+        "health_store_backend": health_body.get("store_backend"),
         "queues": {
             "ingest": ingest_url,
             "ingest_dlq": ingest_dlq,
@@ -184,7 +231,8 @@ def run_localstack_verification(workers: int = 20) -> dict[str, Any]:
             "alert_dlq": alert_dlq,
             "roundtrip_ok": sqs_ok,
         },
-        "s3": {"bucket": bucket_name, "roundtrip_ok": s3_ok},
+        "s3": {"bucket": bucket_name, "roundtrip_ok": s3_ok, "presign_ok": presign_ok},
+        "handlers": {"health_dynamodb_ok": health_ok, "watch_201_409_ok": api_idemp_ok, "poison_dlq_retry_ok": dlq_retry_ok},
         "dynamodb_race": {
             "workers": workers,
             "transition_winners": tx_winners,
@@ -199,6 +247,10 @@ def run_localstack_verification(workers: int = 20) -> dict[str, Any]:
             and watch_dups == workers - 1
             and sqs_ok
             and s3_ok
+            and presign_ok
+            and health_ok
+            and api_idemp_ok
+            and dlq_retry_ok
         ),
     }
     return result

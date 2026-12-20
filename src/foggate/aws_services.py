@@ -62,9 +62,10 @@ def deliver_live_push(payload: dict[str, Any], timeout_s: float = 4.0) -> dict[s
         tags = "train,fog"
     else:
         route = f"{orig}->{dest}" if dest and dest != orig else orig
+        affected = str(payload.get("triggered_by") or orig).upper()
         title = f"{replay_tag}FogGate Alert: {flight} ({route})"
         body = (
-            f"{replay_tag}Runway visibility at {orig} dropped to {rvr} m ({cat}). "
+            f"{replay_tag}Runway visibility at {affected} dropped to {rvr} m ({cat}). "
             f"Verify {flight} status before booking your cab."
         )
         tags = "airplane,fog"
