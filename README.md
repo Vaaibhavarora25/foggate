@@ -4,6 +4,10 @@ Event-driven North India CAT-III airport fog and passenger departure decision en
 
 > **AWS Live Deployment Status (Dec 20, 2026):** FogGate was deployed and verified end-to-end on AWS `ap-southeast-2` (`https://ljbeqto7qe.execute-api.ap-southeast-2.amazonaws.com`) on Dec 17. AWS placed a routine project-verification hold on Dec 18; verification documents were submitted on Dec 20 and are under review, so the live API Gateway endpoint may return `404` until AWS restores the project. You can run the complete app locally against live `aviationweather.gov`, Open-Meteo, and OpenSky feeds in two commands (`python scripts/run_local.py`).
 
+| Live Clear Sky | Jan 14, 2024 Delhi Fog Blackout Replay (`50 m`) |
+| :---: | :---: |
+| ![FogGate Live Clear View](docs/clear.png) | ![FogGate Jan 24 Replay View](docs/replay.png) |
+
 ---
 
 ## Problem

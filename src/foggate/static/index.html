@@ -741,7 +741,7 @@
       position: relative;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-start;
       gap: 6px;
     }
 
@@ -2581,9 +2581,15 @@
       } else if (visM < reqMin || visM <= 120) {
         setElText('heroHeadline', 'Hold your cab - runway fogged out.');
         if (headlineWrap) headlineWrap.classList.add('crimson');
+        const floorText = visM < reqMin
+          ? ('below ' + reqMin + ' m limit')
+          : ('at the ' + reqMin + ' m minimum floor');
+        const tailText = visM < reqMin
+          ? '. Expect gate holds and delays.'
+          : '. Expect severe low-visibility holds.';
         setElText(
           'heroAdvice',
-          'Visibility is down to ' + visHuman + ' (plane needs ' + reqMin + ' m) \u00B7 ' + tempText + '. Expect gate holds and delays.'
+          'Visibility is down to ' + visHuman + ' (' + floorText + ') \u00B7 ' + tempText + tailText
         );
         setElText('verdictPill', 'DENSE FOG HOLD');
       } else if (visM < 800) {
