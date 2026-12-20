@@ -101,7 +101,7 @@ def fetch_open_meteo_hourly(lat: float, lon: float, timeout_s: float = 4.0) -> l
                     "shortwave_wm2": float(sw_list[i]),
                 }
             )
-            if len(rows) >= 18:
+            if len(rows) >= 25:
                 break
         return rows
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError, json.JSONDecodeError):
@@ -234,7 +234,7 @@ def assemble_airport_snapshots(
                 "cat_category": parsed_m["cat_category"],
                 "cat_severity": parsed_m["cat_severity"],
                 "taf_windows": parsed_t,
-                "hourly_burnoff": hourly[:12],
+                "hourly_burnoff": hourly[:25],
                 "opensky": opensky,
                 "verdict_jet": verdict_jet,
                 "verdict_regional": verdict_reg,
@@ -254,9 +254,10 @@ def build_historical_replay_snapshot(icao: str = "VIDP") -> dict[str, Any]:
     parsed_m = parse_metar(JAN_2024_DELHI_BLACKOUT["raw_metar"])
     parsed_t = parse_taf(JAN_2024_DELHI_BLACKOUT["raw_taf"])
     synthetic_burnoff = [
-        {"time_utc": "02:00Z", "temp_c": 4.0, "dew_c": 4.0, "dew_spread_c": 0.0, "humidity_pct": 100.0, "visibility_m": 50.0, "shortwave_wm2": 0.0},
+        {"time_utc": "01:30Z", "temp_c": 4.0, "dew_c": 4.0, "dew_spread_c": 0.0, "humidity_pct": 100.0, "visibility_m": 50.0, "shortwave_wm2": 0.0},
         {"time_utc": "04:00Z", "temp_c": 5.5, "dew_c": 5.0, "dew_spread_c": 0.5, "humidity_pct": 97.0, "visibility_m": 150.0, "shortwave_wm2": 85.0},
-        {"time_utc": "06:00Z", "temp_c": 9.0, "dew_c": 6.0, "dew_spread_c": 3.0, "humidity_pct": 81.0, "visibility_m": 900.0, "shortwave_wm2": 290.0},
+        {"time_utc": "06:30Z", "temp_c": 9.0, "dew_c": 6.0, "dew_spread_c": 3.0, "humidity_pct": 81.0, "visibility_m": 900.0, "shortwave_wm2": 290.0},
+        {"time_utc": "09:30Z", "temp_c": 13.0, "dew_c": 6.0, "dew_spread_c": 7.0, "humidity_pct": 62.0, "visibility_m": 2500.0, "shortwave_wm2": 480.0},
     ]
     verdict_jet = evaluate_passenger_verdict(meta, parsed_m, parsed_t, synthetic_burnoff, "CAT3B_JET")
     verdict_reg = evaluate_passenger_verdict(meta, parsed_m, parsed_t, synthetic_burnoff, "CAT1_REGIONAL")

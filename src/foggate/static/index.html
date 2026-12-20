@@ -2263,6 +2263,20 @@
       return Number(airport.effective_rvr_m || 0);
     }
 
+    function formatCardTimeIst(isoUtc) {
+      const base = formatTimeIst(isoUtc);
+      if (!isoUtc || !String(isoUtc).includes('T')) return base;
+      const raw = String(isoUtc).trim();
+      const dt = new Date(raw.endsWith('Z') ? raw : raw + 'Z');
+      if (isNaN(dt.getTime())) return base;
+      const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const slotIst = dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      if (slotIst !== todayIst) {
+        return 'Tom ' + base.replace(' IST', '');
+      }
+      return base;
+    }
+
     function renderWindowCards(d, reqMin) {
       const container = document.getElementById('windowCards');
       if (!container || !d) return;
@@ -2273,12 +2287,20 @@
       const liveVisM = dest
         ? Math.min(Number(d.effective_rvr_m || 0), Number(dest.effective_rvr_m || 0))
         : Number(d.effective_rvr_m || 0);
-      const slotDefs = [
-        { rawIdx: 0, title: 'Right Now', fallbackUtc: 'Live now' },
-        { rawIdx: 3, title: '+3 hrs', fallbackUtc: '+3h Forecast' },
-        { rawIdx: 6, title: '+6 hrs', fallbackUtc: '+6h Forecast' },
-        { rawIdx: 9, title: '+9 hrs', fallbackUtc: '+9h Forecast' }
-      ];
+      const isReplaySeries = Boolean(d.is_replay) || (burnoff.length > 0 && burnoff.length <= 4);
+      const slotDefs = isReplaySeries
+        ? [
+            { rawIdx: 0, title: 'Right Now', fallbackUtc: 'Live now' },
+            { rawIdx: 1, title: '+2.5 hrs', fallbackUtc: '+2.5h' },
+            { rawIdx: 2, title: '+5 hrs', fallbackUtc: '+5h' },
+            { rawIdx: 3, title: '+8 hrs', fallbackUtc: '+8h' }
+          ]
+        : [
+            { rawIdx: 0, title: 'Right Now', fallbackUtc: 'Live now' },
+            { rawIdx: 6, title: '+6 hrs', fallbackUtc: '+6h Forecast' },
+            { rawIdx: 12, title: '+12 hrs', fallbackUtc: '+12h Forecast' },
+            { rawIdx: 24, title: '+24 hrs', fallbackUtc: '+24h Forecast' }
+          ];
 
       // Determine if Right Now is foggy (< 800m) and find earliest clear future card (>= 800m)
       let bestClearSlotOrder = -1;
@@ -2310,7 +2332,7 @@
         const slotEntry = burnoff[clampedIdx];
         const timeLabel = orderIdx === 0
           ? 'Live now'
-          : (slotEntry && slotEntry.time_utc ? formatTimeIst(slotEntry.time_utc) : slot.fallbackUtc);
+          : (slotEntry && slotEntry.time_utc ? formatCardTimeIst(slotEntry.time_utc) : slot.fallbackUtc);
 
         const verdict = getVerdictTagForVis(visM, effectiveReq);
         const isSelected = (orderIdx === 0 && state.scrubIndex === 0) ||
