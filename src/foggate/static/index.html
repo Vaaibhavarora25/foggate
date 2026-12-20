@@ -291,13 +291,16 @@
     }
 
     .rvr-ruler {
-      margin-top: 16px;
-      max-width: 540px;
-      padding: 10px 14px;
-      background: rgba(11, 22, 40, 0.68);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 11px;
+      margin-top: 0;
+      padding: 12px 0 0;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      background: transparent;
+      border-left: none;
+      border-right: none;
+      border-bottom: none;
+      border-radius: 0;
+      backdrop-filter: none;
+      max-width: 100%;
     }
 
     .rvr-ruler-head {
@@ -411,12 +414,121 @@
       z-index: 4;
     }
 
-    /* Calm Spacious Hero Content (4 items only) */
+    /* Balanced 2-Column Split Hero Content */
     .hero-calm-body {
       position: relative;
       z-index: 6;
-      padding: 34px 32px 12px;
-      max-width: 780px;
+      padding: 30px 32px 10px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1.18fr 0.96fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .hero-left {
+      min-width: 0;
+    }
+
+    .telemetry-card {
+      background: rgba(8, 16, 30, 0.64);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 12px 30px rgba(4, 10, 22, 0.36);
+    }
+
+    .telemetry-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .telemetry-rvr-group {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .telemetry-rvr-big {
+      font-family: var(--font-mono);
+      font-size: 2.05rem;
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--text-bright);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .telemetry-rvr-unit {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .telemetry-cat-pill {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #bae6fd;
+      white-space: nowrap;
+    }
+
+    .telemetry-cat-pill.cat-warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fde68a;
+    }
+
+    .telemetry-cat-pill.cat-hold {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr 1fr;
+      gap: 10px;
+      padding: 10px 0 12px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .telemetry-cell-label {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .telemetry-cell-val {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-bright);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .telemetry-cell-sub {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-secondary);
+      margin-left: 4px;
     }
 
     .kicker-row {
@@ -448,12 +560,12 @@
     }
 
     .verdict-headline {
-      font-size: 2.65rem;
+      font-size: 2.38rem;
       font-weight: 800;
       line-height: 1.09;
       letter-spacing: -0.03em;
       color: var(--text-bright);
-      margin-bottom: 12px;
+      margin-bottom: 11px;
       text-shadow: 0 2px 18px rgba(7, 14, 28, 0.72);
     }
 
@@ -461,11 +573,11 @@
     .verdict-headline.amber { color: #fde68a; }
 
     .verdict-sub {
-      font-size: 1.05rem;
+      font-size: 0.98rem;
       color: #e2e8f0;
       font-weight: 500;
-      margin-bottom: 20px;
-      max-width: 630px;
+      margin-bottom: 18px;
+      max-width: 520px;
       text-shadow: 0 1px 12px rgba(7, 14, 28, 0.75);
     }
 
@@ -506,8 +618,19 @@
 
     .pixel-horizon-svg {
       width: 100%;
-      height: 138px;
+      height: 152px;
       display: block;
+    }
+
+    @keyframes cloudDriftSlow {
+      0% { transform: translateX(0px); }
+      50% { transform: translateX(14px); }
+      100% { transform: translateX(0px); }
+    }
+
+    .pixel-day-clouds {
+      transition: opacity 0.5s ease;
+      animation: cloudDriftSlow 28s ease-in-out infinite;
     }
 
     @keyframes pixelStarTwinkle {
@@ -716,16 +839,19 @@
 
     .dest-select {
       appearance: none;
-      background: rgba(11, 22, 40, 0.85);
-      border: 1px solid var(--line);
+      background-color: rgba(11, 22, 40, 0.88);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%2394a3b8' stroke-width='1.7' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      border: 1px solid rgba(148, 163, 184, 0.34);
       border-radius: 9px;
       color: var(--text-bright);
       font-family: var(--font-sans);
       font-size: 0.79rem;
       font-weight: 700;
-      padding: 7px 12px;
+      padding: 7px 30px 7px 12px;
       cursor: pointer;
-      transition: border-color 0.14s ease;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
     }
 
     .dest-select:hover,
@@ -879,11 +1005,58 @@
       margin-bottom: 24px;
     }
 
+    /* Tactile Boarding Alert Pass */
+    .section-card.boarding-pass {
+      position: relative;
+      background: linear-gradient(180deg, #152642 0%, #102038 100%);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-left: 4px solid var(--amber);
+      padding: 20px 26px 22px;
+    }
+
+    .pass-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #fde68a;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .pass-perf {
+      position: relative;
+      margin: 16px -26px 16px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.28);
+    }
+
+    .pass-perf::before,
+    .pass-perf::after {
+      content: '';
+      position: absolute;
+      top: -8px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #0f1f3a;
+      border: 1px solid rgba(148, 163, 184, 0.26);
+    }
+
+    .pass-perf::before {
+      left: -8px;
+      border-left-color: transparent;
+    }
+
+    .pass-perf::after {
+      right: -8px;
+      border-right-color: transparent;
+    }
+
     .card-header-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 0;
       gap: 12px;
     }
 
@@ -1192,8 +1365,8 @@
       .city-pills { flex-wrap: wrap; }
       .window-cards-grid { grid-template-columns: repeat(2, 1fr); }
       .radar-grid, .watch-form, .aws-grid { grid-template-columns: 1fr; }
-      .verdict-headline { font-size: 2rem; }
-      .hero-calm-body { padding: 26px 22px 14px; }
+      .verdict-headline { font-size: 1.95rem; }
+      .hero-calm-body { grid-template-columns: 1fr; padding: 24px 20px 12px; gap: 18px; }
     }
   </style>
 </head>
@@ -1239,7 +1412,7 @@
         </nav>
 
         <div class="nav-actions">
-          <button type="button" class="pill-btn replay-btn" id="btn-replay">Jan '24 Replay</button>
+          <button type="button" class="pill-btn replay-btn" id="btn-replay">Replay Jan '24 Fog (50m)</button>
           <button type="button" id="btnReplay" style="display:none;"></button>
         </div>
       </header>
@@ -1258,31 +1431,20 @@
           <canvas id="fogPlumeCanvas" width="960" height="360"></canvas>
 
           <section class="hero-calm-body">
-            <!-- 1. Quiet Station Name -->
-            <div class="kicker-row">
-              <div class="kicker" id="hero-kicker"><span id="airportTitle">Delhi Airport</span></div>
-              <span class="verdict-pill-tag" id="action-strip-text"><span id="verdictPill">CLEAR SKIES</span></span>
-              <span id="action-strip" style="display:none;"></span>
-              <span id="action-strip-cat" style="display:none;">CAT-I</span>
-            </div>
-
-            <!-- 2. Big Unmistakable Headline -->
-            <h1 class="verdict-headline" id="verdict-headline"><span id="heroHeadline">You're good to leave on time.</span></h1>
-
-            <!-- 3. One Plain-English Advice Sentence -->
-            <p class="verdict-sub" id="verdict-sub">
-              <span id="heroAdvice">Visibility is 2.3 km across Delhi airport. Takeoffs and landings are running smoothly.</span>
-            </p>
-
-            <!-- 4. One Clean Relaxed Inline Stat Strip + Hero Actions -->
-            <div class="hero-meta-row">
-              <div class="inline-stat-strip" aria-label="Current runway weather">
-                <span class="inline-stat-item"><span id="metric-vis"><span id="metricVis">2.3 km</span></span> visibility</span>
-                <span class="inline-stat-sep">&middot;</span>
-                <span class="inline-stat-item"><span id="metric-temp"><span id="metricTemp">11 C</span></span></span>
-                <span class="inline-stat-sep">&middot;</span>
-                <span class="inline-stat-item"><span id="metric-wind"><span id="metricWind">5 kt</span></span> wind</span>
+            <!-- Left Column: Calm Decision + Actions -->
+            <div class="hero-left">
+              <div class="kicker-row">
+                <div class="kicker" id="hero-kicker"><span id="airportTitle">Delhi Airport</span></div>
+                <span class="verdict-pill-tag" id="action-strip-text"><span id="verdictPill">CLEAR SKIES</span></span>
+                <span id="action-strip" style="display:none;"></span>
+                <span id="action-strip-cat" style="display:none;">CAT-I</span>
               </div>
+
+              <h1 class="verdict-headline" id="verdict-headline"><span id="heroHeadline">You're good to leave on time.</span></h1>
+
+              <p class="verdict-sub" id="verdict-sub">
+                <span id="heroAdvice">Visibility is 2.3 km across Delhi airport. Takeoffs and landings are running smoothly.</span>
+              </p>
 
               <div class="hero-actions-row">
                 <button type="button" class="hero-action-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Voice Briefing</span></button>
@@ -1290,24 +1452,52 @@
               </div>
             </div>
 
-            <!-- Blueprint Runway Minimums Ruler (zero glowing dots) -->
-            <div class="rvr-ruler" id="rvr-ruler" aria-label="Runway minimums scale">
-              <div class="rvr-ruler-head">
-                <span>RUNWAY MINIMUMS SCALE</span>
-                <strong id="rvr-ruler-readout">Live 2.3 km vs 50 m Jet min</strong>
+            <!-- Right Column: Dark-Glass Runway Telemetry Card -->
+            <aside class="telemetry-card" id="heroTelemetryCard" aria-label="Live runway telemetry">
+              <div class="telemetry-top">
+                <div class="telemetry-rvr-group">
+                  <span class="telemetry-rvr-big" id="metric-vis"><span id="metricVis">2.3 km</span></span>
+                  <span class="telemetry-rvr-unit">RVR</span>
+                </div>
+                <span class="telemetry-cat-pill" id="telemetryCatPill">NORMAL</span>
               </div>
-              <div class="rvr-track">
-                <div class="rvr-min-zone" id="rvr-min-zone" style="width: 5%;"></div>
-                <div class="rvr-min-bracket" id="rvr-min-bracket" style="left: 5%;"></div>
-                <div class="rvr-live-pin" id="rvr-live-pin" style="left: 100%;"></div>
+
+              <div class="telemetry-grid">
+                <div>
+                  <div class="telemetry-cell-label">TEMP / DEW GAP</div>
+                  <div class="telemetry-cell-val">
+                    <span id="metric-temp"><span id="metricTemp">11 C</span></span>
+                    <span class="telemetry-cell-sub" id="telemetryDew">gap --</span>
+                  </div>
+                </div>
+                <div>
+                  <div class="telemetry-cell-label">WIND</div>
+                  <div class="telemetry-cell-val"><span id="metric-wind"><span id="metricWind">5 kt</span></span></div>
+                </div>
+                <div>
+                  <div class="telemetry-cell-label">CORRIDOR</div>
+                  <div class="telemetry-cell-val" id="telemetryRoute">DEL</div>
+                </div>
               </div>
-              <div class="rvr-ticks">
-                <span style="left: 8%;">50m IIIB</span>
-                <span style="left: 30%;">300m II</span>
-                <span style="left: 55%;">550m I</span>
-                <span style="left: 84%;">800m+ Clear</span>
+
+              <div class="rvr-ruler" id="rvr-ruler" aria-label="Runway minimums scale">
+                <div class="rvr-ruler-head">
+                  <span>RUNWAY MINIMUMS</span>
+                  <strong id="rvr-ruler-readout">Live 2.3 km vs 50 m Jet min</strong>
+                </div>
+                <div class="rvr-track">
+                  <div class="rvr-min-zone" id="rvr-min-zone" style="width: 5%;"></div>
+                  <div class="rvr-min-bracket" id="rvr-min-bracket" style="left: 5%;"></div>
+                  <div class="rvr-live-pin" id="rvr-live-pin" style="left: 100%;"></div>
+                </div>
+                <div class="rvr-ticks">
+                  <span style="left: 5%; transform: translateX(-18%);">50m IIIB</span>
+                  <span style="left: 30%;">300m II</span>
+                  <span style="left: 55%;">550m I</span>
+                  <span style="left: 80%;">800m+</span>
+                </div>
               </div>
-            </div>
+            </aside>
 
             <!-- Null-safe hidden notes for JS compatibility -->
             <div style="display:none;">
@@ -1318,136 +1508,192 @@
             </div>
           </section>
 
-          <!-- Elevated 16-Bit Pixel-Art Winter Airport Diorama -->
+          <!-- True Square-Pixel 16-Bit Winter Airport Diorama (640x88 matching hero ratio) -->
           <div class="pixel-horizon-wrap">
-            <svg class="pixel-horizon-svg" viewBox="0 0 360 54" preserveAspectRatio="none" shape-rendering="crispEdges" aria-label="16-bit pixel art winter airport diorama">
-              <!-- Stepped Pixel Crescent Moon (Upper Right Sky) -->
+            <svg class="pixel-horizon-svg" viewBox="0 0 640 88" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges" aria-label="16-bit pixel art winter airport diorama">
+              <!-- Night Sky: Stepped Pixel Crescent Moon & Crisp 2x2 Twinkling Stars -->
               <g id="pixelNightSky">
-                <rect x="314" y="4" width="6" height="1" fill="#fde68a"/>
-                <rect x="312" y="5" width="9" height="2" fill="#fde68a"/>
-                <rect x="311" y="7" width="6" height="4" fill="#fde68a"/>
-                <rect x="312" y="11" width="9" height="2" fill="#fde68a"/>
-                <rect x="314" y="13" width="6" height="1" fill="#fde68a"/>
-                <!-- Crisp Twinkling 2px Pixel Stars -->
-                <rect class="pixel-star-1" x="38" y="6" width="2" height="2" fill="#e0f2fe"/>
-                <rect class="pixel-star-2" x="112" y="4" width="2" height="2" fill="#bae6fd"/>
-                <rect class="pixel-star-1" x="196" y="7" width="2" height="2" fill="#e0f2fe"/>
-                <rect class="pixel-star-2" x="268" y="5" width="2" height="2" fill="#bae6fd"/>
+                <rect x="572" y="10" width="8" height="2" fill="#fde68a"/>
+                <rect x="568" y="12" width="12" height="3" fill="#fde68a"/>
+                <rect x="566" y="15" width="8" height="6" fill="#fde68a"/>
+                <rect x="568" y="21" width="12" height="3" fill="#fde68a"/>
+                <rect x="572" y="24" width="8" height="2" fill="#fde68a"/>
+                <rect class="pixel-star-1" x="62" y="12" width="2" height="2" fill="#e0f2fe"/>
+                <rect class="pixel-star-2" x="156" y="8" width="2" height="2" fill="#bae6fd"/>
+                <rect class="pixel-star-1" x="292" y="14" width="2" height="2" fill="#e0f2fe"/>
+                <rect class="pixel-star-2" x="412" y="10" width="2" height="2" fill="#bae6fd"/>
+                <rect class="pixel-star-1" x="506" y="16" width="2" height="2" fill="#e0f2fe"/>
               </g>
 
-              <!-- Distant Pixel Plane on Gentle Glide Approach (Visible when vis >= 800m) -->
+              <!-- Daytime Drifting Subtle 16-Bit Winter Clouds -->
+              <g id="pixelDayClouds" class="pixel-day-clouds" style="opacity: 0.22;">
+                <rect x="54" y="14" width="38" height="4" fill="#cbd5e1"/>
+                <rect x="64" y="10" width="20" height="4" fill="#e2e8f0"/>
+                <rect x="262" y="12" width="46" height="4" fill="#cbd5e1"/>
+                <rect x="274" y="8" width="22" height="4" fill="#e2e8f0"/>
+                <rect x="478" y="16" width="42" height="4" fill="#cbd5e1"/>
+                <rect x="488" y="12" width="20" height="4" fill="#e2e8f0"/>
+              </g>
+
+              <!-- Distant Pixel Plane on Gentle Glide Approach (hidden when vis < 800m) -->
               <g id="pixelApproachPlane" class="approach-plane-group">
-                <rect x="272" y="15" width="14" height="2" fill="#e2e8f0"/>
-                <rect x="269" y="16" width="4" height="1" fill="#cbd5e1"/>
-                <rect x="283" y="12" width="3" height="3" fill="#38bdf8"/>
-                <rect x="276" y="17" width="5" height="1" fill="#94a3b8"/>
-                <rect x="270" y="16" width="1" height="1" fill="#fbbf24"/>
+                <rect x="476" y="26" width="22" height="3" fill="#e2e8f0"/>
+                <rect x="470" y="27" width="6" height="2" fill="#cbd5e1"/>
+                <rect x="494" y="21" width="4" height="5" fill="#38bdf8"/>
+                <rect x="482" y="29" width="8" height="2" fill="#94a3b8"/>
+                <rect x="472" y="27" width="2" height="2" fill="#fbbf24"/>
               </g>
 
-              <!-- Far Stepped Winter Pine & Ridge Silhouette -->
-              <rect x="0" y="36" width="360" height="18" fill="#0f1f3a"/>
-              <rect x="12" y="33" width="92" height="3" fill="#0f1f3a"/>
-              <rect x="214" y="32" width="124" height="4" fill="#0f1f3a"/>
+              <!-- Far Stepped Mountain & Frost Ridges -->
+              <rect x="0" y="58" width="640" height="30" fill="#0e1e38"/>
+              <rect x="0" y="52" width="110" height="6" fill="#0e1e38"/>
+              <rect x="28" y="48" width="52" height="4" fill="#0e1e38"/>
+              <rect x="480" y="50" width="160" height="8" fill="#0e1e38"/>
+              <rect x="526" y="44" width="76" height="6" fill="#0e1e38"/>
+              <rect x="546" y="40" width="38" height="4" fill="#1e3a5f"/>
 
               <!-- Mid Stepped Frost Ridge -->
-              <rect x="0" y="40" width="360" height="14" fill="#152949"/>
-              <rect x="34" y="37" width="148" height="3" fill="#152949"/>
-              <rect x="236" y="37" width="96" height="3" fill="#152949"/>
+              <rect x="0" y="64" width="640" height="24" fill="#142847"/>
+              <rect x="64" y="60" width="220" height="4" fill="#142847"/>
+              <rect x="410" y="60" width="190" height="4" fill="#142847"/>
 
-              <!-- Crisp Pixel-Art Passenger Terminal Building (Left-Center) with Warm Amber Gate Windows -->
-              <rect x="26" y="29" width="84" height="13" fill="#1b3358"/>
-              <!-- Stepped Terminal Roof Truss -->
-              <rect x="22" y="27" width="92" height="2" fill="#334155"/>
-              <rect x="30" y="25" width="76" height="2" fill="#1e293b"/>
-              <!-- Warm Amber Terminal Gate Windows (#fbbf24) -->
-              <rect x="32" y="32" width="8" height="4" fill="#fbbf24"/>
-              <rect x="44" y="32" width="8" height="4" fill="#fbbf24"/>
-              <rect x="56" y="32" width="8" height="4" fill="#fbbf24"/>
-              <rect x="68" y="32" width="8" height="4" fill="#fbbf24"/>
-              <rect x="80" y="32" width="8" height="4" fill="#fbbf24"/>
-              <rect x="92" y="32" width="8" height="4" fill="#fbbf24"/>
-              <!-- Jetway Boarding Bridge Silhouette -->
-              <rect x="110" y="35" width="14" height="3" fill="#334155"/>
-              <rect x="118" y="38" width="2" height="4" fill="#1e293b"/>
-
-              <!-- Pixel-Art Air Traffic Control Tower with Rotating Horizontal Pixel Radar -->
-              <rect x="142" y="18" width="10" height="24" fill="#1e3a5f"/>
-              <rect x="144" y="21" width="6" height="19" fill="#0f2342"/>
-              <rect x="139" y="13" width="16" height="5" fill="#0b1628"/>
-              <rect x="137" y="12" width="20" height="1" fill="#475569"/>
-              <!-- Warm Amber ATC Cab Windows -->
-              <rect x="141" y="14" width="12" height="3" fill="#fbbf24"/>
-              <rect x="146" y="14" width="2" height="3" fill="#0b1628"/>
-              <!-- Radar Pedestal & Animated Rotating Horizontal Pixel Radar Bar -->
-              <rect x="146" y="10" width="2" height="2" fill="#64748b"/>
-              <g class="atc-pixel-radar">
-                <rect x="142" y="8" width="10" height="2" fill="#cbd5e1"/>
-                <rect x="141" y="7" width="2" height="2" fill="#e2e8f0"/>
-                <rect x="151" y="7" width="2" height="2" fill="#e2e8f0"/>
+              <!-- Left Edge Snow-Dusted Pixel Pines -->
+              <g fill="#0c1b33">
+                <rect x="18" y="52" width="4" height="16"/>
+                <rect x="14" y="56" width="12" height="3"/>
+                <rect x="12" y="60" width="16" height="4"/>
+                <rect x="34" y="56" width="4" height="12"/>
+                <rect x="30" y="59" width="12" height="3"/>
+                <rect x="28" y="62" width="16" height="3"/>
+              </g>
+              <g fill="#cbd5e1">
+                <rect x="16" y="55" width="8" height="1"/>
+                <rect x="32" y="58" width="8" height="1"/>
               </g>
 
-              <!-- Pixel Runway Apron Strip & Crisp Threshold Centerline Blocks -->
-              <rect x="18" y="42" width="324" height="6" fill="#0a1324"/>
-              <rect x="34" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="58" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="82" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="106" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="130" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="154" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="178" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="202" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="226" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="250" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="274" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <rect x="298" y="44" width="10" height="1" fill="#cbd5e1"/>
-              <!-- Crisp Pixel Runway Edge Markers (No Glow) -->
+              <!-- Right Edge Snow-Dusted Pixel Pines & Hangar Balance -->
+              <rect x="518" y="56" width="56" height="14" fill="#1b3358"/>
+              <rect x="516" y="54" width="60" height="2" fill="#cbd5e1"/>
+              <rect x="526" y="60" width="40" height="10" fill="#0f2342"/>
+              <g fill="#0c1b33">
+                <rect x="594" y="50" width="4" height="18"/>
+                <rect x="590" y="54" width="12" height="3"/>
+                <rect x="588" y="58" width="16" height="4"/>
+                <rect x="614" y="54" width="4" height="14"/>
+                <rect x="610" y="58" width="12" height="3"/>
+                <rect x="608" y="62" width="16" height="3"/>
+              </g>
+              <g fill="#cbd5e1">
+                <rect x="592" y="53" width="8" height="1"/>
+                <rect x="612" y="57" width="8" height="1"/>
+              </g>
+
+              <!-- Snow-Capped Pixel Passenger Terminal Building -->
+              <rect x="68" y="48" width="136" height="22" fill="#1b3358"/>
+              <rect x="62" y="45" width="148" height="3" fill="#334155"/>
+              <rect x="66" y="43" width="140" height="2" fill="#cbd5e1"/>
+              <rect x="78" y="54" width="12" height="6" fill="#fbbf24"/>
+              <rect x="98" y="54" width="12" height="6" fill="#fbbf24"/>
+              <rect x="118" y="54" width="12" height="6" fill="#fbbf24"/>
+              <rect x="138" y="54" width="12" height="6" fill="#fbbf24"/>
+              <rect x="158" y="54" width="12" height="6" fill="#fbbf24"/>
+              <rect x="178" y="54" width="12" height="6" fill="#fbbf24"/>
+              <!-- Jetway Bridge -->
+              <rect x="204" y="58" width="22" height="4" fill="#334155"/>
+              <rect x="218" y="62" width="4" height="8" fill="#1e293b"/>
+
+              <!-- Snow-Capped Air Traffic Control Tower + Rotating Radar -->
+              <rect x="252" y="30" width="14" height="40" fill="#1e3a5f"/>
+              <rect x="255" y="34" width="8" height="34" fill="#0f2342"/>
+              <rect x="246" y="22" width="26" height="8" fill="#0b1628"/>
+              <rect x="242" y="20" width="34" height="2" fill="#475569"/>
+              <rect x="246" y="18" width="26" height="2" fill="#cbd5e1"/>
+              <rect x="250" y="24" width="18" height="4" fill="#fbbf24"/>
+              <rect x="258" y="24" width="2" height="4" fill="#0b1628"/>
+              <rect x="258" y="15" width="2" height="3" fill="#64748b"/>
+              <g class="atc-pixel-radar" style="transform-origin: 259px 15px;">
+                <rect x="251" y="12" width="16" height="3" fill="#cbd5e1"/>
+                <rect x="249" y="10" width="3" height="3" fill="#e2e8f0"/>
+                <rect x="266" y="10" width="3" height="3" fill="#e2e8f0"/>
+              </g>
+
+              <!-- Runway Apron, Threshold Piano Keys & Centerline Dashes -->
+              <rect x="28" y="70" width="584" height="10" fill="#0a1324"/>
+              <!-- Threshold piano keys -->
+              <rect x="42" y="72" width="10" height="1" fill="#e2e8f0"/>
+              <rect x="42" y="74" width="10" height="1" fill="#e2e8f0"/>
+              <rect x="42" y="76" width="10" height="1" fill="#e2e8f0"/>
+              <!-- Centerline dashes -->
+              <rect x="78" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="118" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="158" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="198" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="238" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="278" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="318" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="358" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="398" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="438" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="478" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="518" y="74" width="18" height="2" fill="#cbd5e1"/>
+              <rect x="558" y="74" width="18" height="2" fill="#cbd5e1"/>
+
+              <!-- Crisp Pixel Runway Edge Markers (bright at night or <800m fog) -->
               <g id="pixelRunwayMarkers" style="transition: opacity 0.4s ease;">
-                <rect x="48" y="42" width="2" height="1" fill="#fbbf24"/>
-                <rect x="96" y="42" width="2" height="1" fill="#fbbf24"/>
-                <rect x="144" y="42" width="2" height="1" fill="#fbbf24"/>
-                <rect x="192" y="42" width="2" height="1" fill="#fbbf24"/>
-                <rect x="240" y="42" width="2" height="1" fill="#fbbf24"/>
-                <rect x="288" y="42" width="2" height="1" fill="#fbbf24"/>
+                <rect x="92" y="70" width="3" height="2" fill="#fbbf24"/>
+                <rect x="172" y="70" width="3" height="2" fill="#fbbf24"/>
+                <rect x="252" y="70" width="3" height="2" fill="#fbbf24"/>
+                <rect x="332" y="70" width="3" height="2" fill="#fbbf24"/>
+                <rect x="412" y="70" width="3" height="2" fill="#fbbf24"/>
+                <rect x="492" y="70" width="3" height="2" fill="#fbbf24"/>
+                <rect x="572" y="70" width="3" height="2" fill="#fbbf24"/>
               </g>
 
-              <!-- Crisp Pixel-Art Commercial Jet Parked/Ready on Runway -->
-              <rect x="182" y="32" width="44" height="6" fill="#e2e8f0"/>
-              <rect x="176" y="34" width="6" height="3" fill="#e2e8f0"/>
-              <rect x="179" y="33" width="5" height="2" fill="#0b1628"/>
-              <rect x="184" y="37" width="40" height="2" fill="#94a3b8"/>
-              <!-- Warm Lit Cabin Windows -->
-              <rect x="188" y="34" width="2" height="1" fill="#fde68a"/>
-              <rect x="192" y="34" width="2" height="1" fill="#fde68a"/>
-              <rect x="196" y="34" width="2" height="1" fill="#fde68a"/>
-              <rect x="200" y="34" width="2" height="1" fill="#fde68a"/>
-              <rect x="204" y="34" width="2" height="1" fill="#fde68a"/>
-              <rect x="208" y="34" width="2" height="1" fill="#fde68a"/>
-              <rect x="212" y="34" width="2" height="1" fill="#fde68a"/>
+              <!-- 4-Light PAPI Approach Indicator Bar -->
+              <g id="pixelPapiLights">
+                <rect x="432" y="67" width="4" height="2" fill="#cbd5e1"/>
+                <rect x="438" y="67" width="4" height="2" fill="#cbd5e1"/>
+                <rect x="444" y="67" width="4" height="2" fill="#ef4444"/>
+                <rect x="450" y="67" width="4" height="2" fill="#ef4444"/>
+              </g>
+
+              <!-- Parked Pixel-Art Commercial Jet -->
+              <rect x="314" y="54" width="76" height="10" fill="#e2e8f0"/>
+              <rect x="304" y="57" width="10" height="5" fill="#e2e8f0"/>
+              <rect x="308" y="55" width="8" height="3" fill="#0b1628"/>
+              <rect x="318" y="62" width="68" height="3" fill="#94a3b8"/>
+              <rect x="324" y="57" width="3" height="2" fill="#fde68a"/>
+              <rect x="331" y="57" width="3" height="2" fill="#fde68a"/>
+              <rect x="338" y="57" width="3" height="2" fill="#fde68a"/>
+              <rect x="345" y="57" width="3" height="2" fill="#fde68a"/>
+              <rect x="352" y="57" width="3" height="2" fill="#fde68a"/>
+              <rect x="359" y="57" width="3" height="2" fill="#fde68a"/>
+              <rect x="366" y="57" width="3" height="2" fill="#fde68a"/>
               <!-- Tail Fin -->
-              <rect x="220" y="22" width="8" height="10" fill="#38bdf8"/>
-              <rect x="218" y="25" width="2" height="7" fill="#0284c7"/>
-              <!-- Swept Wing, Engine Pod & Landing Gear -->
-              <rect x="194" y="37" width="16" height="2" fill="#475569"/>
-              <rect x="198" y="39" width="6" height="3" fill="#1e293b"/>
-              <rect x="182" y="39" width="2" height="3" fill="#334155"/>
+              <rect x="378" y="38" width="14" height="16" fill="#38bdf8"/>
+              <rect x="374" y="42" width="4" height="12" fill="#0284c7"/>
+              <!-- Wing, Engine & Gear -->
+              <rect x="334" y="62" width="26" height="3" fill="#475569"/>
+              <rect x="340" y="65" width="10" height="5" fill="#1e293b"/>
+              <rect x="314" y="65" width="3" height="5" fill="#334155"/>
 
-              <!-- Pixel-Art Striped Wind Sock on Mast (Right of Jet) -->
-              <rect x="262" y="29" width="1" height="13" fill="#94a3b8"/>
-              <rect x="263" y="30" width="3" height="3" fill="#f97316"/>
-              <rect x="266" y="30" width="3" height="3" fill="#f8fafc"/>
-              <rect x="269" y="31" width="3" height="2" fill="#f97316"/>
-              <rect x="272" y="31" width="2" height="2" fill="#f8fafc"/>
+              <!-- Striped Windsock on Mast -->
+              <rect x="472" y="48" width="2" height="22" fill="#94a3b8"/>
+              <rect x="474" y="49" width="5" height="5" fill="#f97316"/>
+              <rect x="479" y="49" width="5" height="5" fill="#f8fafc"/>
+              <rect x="484" y="50" width="5" height="4" fill="#f97316"/>
+              <rect x="489" y="50" width="4" height="4" fill="#f8fafc"/>
 
-              <!-- Stepped Pixel Snowdrifts Foregrounding the Bottom Edge -->
-              <rect x="0" y="48" width="360" height="6" fill="#1e3a5f"/>
-              <rect x="0" y="47" width="68" height="2" fill="#cbd5e1"/>
-              <rect x="14" y="46" width="36" height="1" fill="#e2e8f0"/>
-              <rect x="92" y="47" width="84" height="2" fill="#94a3b8"/>
-              <rect x="116" y="46" width="42" height="1" fill="#cbd5e1"/>
-              <rect x="208" y="47" width="96" height="2" fill="#cbd5e1"/>
-              <rect x="234" y="46" width="52" height="1" fill="#e2e8f0"/>
-              <rect x="314" y="47" width="46" height="2" fill="#94a3b8"/>
-              <rect x="0" y="51" width="360" height="3" fill="#0b1628"/>
+              <!-- Foreground Stepped Pixel Snowdrifts -->
+              <rect x="0" y="80" width="640" height="8" fill="#1e3a5f"/>
+              <rect x="0" y="78" width="122" height="3" fill="#cbd5e1"/>
+              <rect x="26" y="76" width="64" height="2" fill="#e2e8f0"/>
+              <rect x="172" y="78" width="146" height="3" fill="#94a3b8"/>
+              <rect x="210" y="76" width="74" height="2" fill="#cbd5e1"/>
+              <rect x="366" y="78" width="168" height="3" fill="#cbd5e1"/>
+              <rect x="412" y="76" width="84" height="2" fill="#e2e8f0"/>
+              <rect x="556" y="78" width="84" height="3" fill="#94a3b8"/>
+              <rect x="0" y="84" width="640" height="4" fill="#0b1628"/>
             </svg>
           </div>
         </div>
@@ -1463,7 +1709,7 @@
 
           <div class="controls-right-group">
             <select id="dest-select" class="dest-select" aria-label="Destination airport">
-              <option value="">Flying to: Origin only</option>
+              <option value="">Add destination...</option>
               <option value="VIDP">To: Delhi (DEL)</option>
               <option value="VICG">To: Chandigarh (IXC)</option>
               <option value="VIAR">To: Amritsar (ATQ)</option>
@@ -1500,8 +1746,8 @@
   <!-- Spacious Ground Section -->
   <main class="ground-section">
     <div class="container">
-      <!-- Morning Flight Alert Card -->
-      <section class="section-card" id="alert-card">
+      <!-- Tactile Boarding Alert Pass -->
+      <section class="section-card boarding-pass" id="alert-card">
         <div id="alertSection">
           <div class="card-header-row">
             <div class="chai-title-group">
@@ -1520,12 +1766,15 @@
                 <rect x="3" y="13" width="9" height="1" fill="#94a3b8"/>
               </svg>
               <div>
+                <div class="pass-eyebrow">BOARDING ALERT PASS // LIVE NTFY PUSH</div>
                 <h2 class="card-title">Morning Flight Alert</h2>
                 <p class="card-subtitle">Get notified if runway visibility drops below takeoff minimums before you book your cab.</p>
               </div>
             </div>
             <span class="accordion-badge" id="watch-airport-badge">VIDP / DELHI</span>
           </div>
+
+          <div class="pass-perf" aria-hidden="true"></div>
 
           <form class="watch-form" id="watch-form">
             <span id="watchForm" style="display:none;"></span>
@@ -1892,7 +2141,17 @@
     /* 3. Render 4 Clickable "When is your flight?" Departure Window Cards */
     function formatTimeIst(isoUtc) {
       if (!isoUtc) return '';
-      const raw = String(isoUtc);
+      const raw = String(isoUtc).trim();
+      const hhmm = raw.match(/^(\d{2}):(\d{2})Z$/i);
+      if (hhmm) {
+        const totalMin = parseInt(hhmm[1], 10) * 60 + parseInt(hhmm[2], 10) + 330;
+        const wrapped = ((totalMin % 1440) + 1440) % 1440;
+        const h24 = Math.floor(wrapped / 60);
+        const mins = String(wrapped % 60).padStart(2, '0');
+        const ampm = h24 >= 12 ? 'PM' : 'AM';
+        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+        return String(h12).padStart(2, '0') + ':' + mins + ' ' + ampm + ' IST';
+      }
       const parsed = raw.includes('T') ? (raw.endsWith('Z') ? raw : raw + 'Z') : raw;
       const dt = new Date(parsed);
       if (isNaN(dt.getTime())) return raw;
@@ -2205,10 +2464,24 @@
         nightSky.style.opacity = (hourIst >= 8 && hourIst <= 17) ? '0' : ((hourIst >= 6 && hourIst <= 7) ? '0.45' : '1');
       }
 
+      const dayClouds = document.getElementById('pixelDayClouds');
+      if (dayClouds) {
+        dayClouds.style.opacity = (hourIst >= 8 && hourIst <= 17) ? '0.24' : ((hourIst >= 6 && hourIst <= 7) ? '0.14' : '0');
+      }
+
       const markers = document.getElementById('pixelRunwayMarkers');
       if (markers) {
         const bright = (hourIst >= 18 || hourIst <= 7 || Number(visM) < 800);
         markers.style.opacity = bright ? '1' : '0.35';
+      }
+
+      const papi = document.getElementById('pixelPapiLights');
+      if (papi) {
+        const rects = papi.querySelectorAll('rect');
+        const foggy = Number(visM) < 800;
+        rects.forEach((r, i) => {
+          r.setAttribute('fill', foggy ? '#ef4444' : (i < 2 ? '#e2e8f0' : '#ef4444'));
+        });
       }
     }
 
@@ -2326,19 +2599,33 @@
 
       setElText('action-strip-cat', formatCat(d.cat_category));
 
-      setElText('metricVis', dest ? (d.iata + ' ' + origHuman + ' -> ' + dest.iata + ' ' + destHuman) : visHuman);
+      const catPill = document.getElementById('telemetryCatPill');
+      if (catPill) {
+        const activeCat = dest ? (origVisM <= destVisM ? d.cat_category : dest.cat_category) : d.cat_category;
+        catPill.textContent = formatCat(activeCat);
+        catPill.classList.remove('cat-warn', 'cat-hold');
+        if (visM < (dest ? Math.min(reqMin, destReqMin) : reqMin) || visM <= 175) {
+          catPill.classList.add('cat-hold');
+        } else if (visM < 800) {
+          catPill.classList.add('cat-warn');
+        }
+      }
+
+      setElText('metricVis', dest ? (d.iata + ' ' + origHuman) : visHuman);
       setElText(
         'metricVisNote',
         'Runway minimum: ' + reqMin + ' m (' + (state.planeMode === 'regional' ? 'Regional' : 'Jet') + ')'
       );
 
       setElText('metricTemp', tempC.toFixed(0) + ' C');
+      setElText('telemetryDew', '(gap ' + spreadC.toFixed(1) + ' C)');
       setElText(
         'metricDewNote',
         'Dew gap ' + spreadC.toFixed(1) + ' C (' + (spreadC <= 1.5 ? 'dense mist risk' : 'low fog risk') + ')'
       );
 
       setElText('metricWind', windKt + ' kt');
+      setElText('telemetryRoute', dest ? (d.iata + ' -> ' + dest.iata) : d.iata);
       setElText(
         'metricWindNote',
         windKt <= 3 ? 'Calm air traps winter fog' : 'Light breeze dispersing mist'
