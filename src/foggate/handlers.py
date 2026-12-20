@@ -24,6 +24,7 @@ from foggate.store import (
     DynamoDBFogStore,
     LocalFogStore,
     TransitionConflictError,
+    run_concurrency_race,
 )
 
 STATIC_HTML_PATH = Path(__file__).resolve().parent / "static" / "index.html"
@@ -247,6 +248,14 @@ def handle_api_request(
         if arn:
             updated["sfn_status"] = suite.describe_execution(arn)
         return _json_resp(200, updated)
+
+    if method == "POST" and path == "/api/bench/race":
+        body = _parse_body(event)
+        try:
+            workers = int(body.get("workers", 50))
+        except (TypeError, ValueError):
+            workers = 50
+        return _json_resp(200, run_concurrency_race(workers=workers))
 
     if method == "GET" and path == "/api/route":
         qs = _query_params(event)

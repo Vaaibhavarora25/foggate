@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import statistics
+import tempfile
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 
@@ -476,3 +480,80 @@ class DynamoDBFogStore:
             ExpressionAttributeNames={"#st": "status"},
             ExpressionAttributeValues={":al": "ALERTED", ":z": 0, ":one": 1},
         )
+
+
+def run_concurrency_race(workers: int = 50) -> dict[str, Any]:
+    """Race concurrent threads against fenced state_epoch and watch idempotency locks."""
+    n = max(2, min(int(workers), 100))
+    now_s = int(time.time())
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = str(Path(tmp) / "foggate_bench.sqlite")
+        store = LocalFogStore(db_path)
+        seed_snap = {
+            "icao": "VIDP",
+            "iata": "DEL",
+            "city": "Delhi",
+            "captured_at": now_s,
+            "captured_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now_s)),
+            "cat_category": "CAT_IIIB",
+            "cat_severity": 4,
+            "effective_rvr_m": 50,
+            "mode": "replay",
+            "raw_metar": "VIDP 140130Z 00000KT 0050 R28/0050N FG VV/// 04/04 Q1018",
+        }
+        store.record_snapshot(seed_snap)  # Sets state_epoch = 1
+
+        barrier = threading.Barrier(n)
+        lock_outcomes: list[str] = []
+        watch_outcomes: list[str] = []
+        latencies_ms: list[float] = []
+        mtx = threading.Lock()
+
+        def worker(_idx: int) -> None:
+            barrier.wait()
+            t0 = time.perf_counter()
+            try:
+                store.claim_transition_lock("VIDP", expected_epoch=1)
+                lo = "winner"
+            except TransitionConflictError:
+                lo = "fenced"
+
+            try:
+                store.create_watch(
+                    "VIDP",
+                    "6E-204",
+                    "CAT3B_JET",
+                    "bench@example.com",
+                    "bench-shared-idem",
+                )
+                wo = "winner"
+            except DuplicateWatchError:
+                wo = "duplicate"
+
+            dt = (time.perf_counter() - t0) * 1000.0
+            with mtx:
+                lock_outcomes.append(lo)
+                watch_outcomes.append(wo)
+                latencies_ms.append(dt)
+
+        with ThreadPoolExecutor(max_workers=n) as pool:
+            list(pool.map(worker, range(n)))
+
+        store.close()
+        tw = lock_outcomes.count("winner")
+        tf = lock_outcomes.count("fenced")
+        ww = watch_outcomes.count("winner")
+        wd = watch_outcomes.count("duplicate")
+        assert tw == 1 and tf == n - 1
+        assert ww == 1 and wd == n - 1
+
+        return {
+            "workers": n,
+            "transition_winners": tw,
+            "transition_fenced": tf,
+            "watch_winners": ww,
+            "watch_duplicates_blocked": wd,
+            "p50_ms": round(statistics.median(latencies_ms), 2),
+            "p95_ms": round(sorted(latencies_ms)[max(0, int(0.95 * len(latencies_ms)) - 1)], 2),
+            "passed": True,
+        }

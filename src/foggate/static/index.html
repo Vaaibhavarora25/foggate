@@ -569,9 +569,41 @@
     }
 
     .leadtime-note {
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       color: var(--text-secondary);
       margin-top: -6px;
+      line-height: 1.45;
+    }
+
+    .leadtime-note.advisory-active {
+      color: #fde68a;
+      font-weight: 600;
+    }
+
+    .race-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .race-result-box {
+      padding: 11px 14px;
+      margin-bottom: 16px;
+      background: #0b1628;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .race-result-box.passed {
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
     }
 
     .watch-helper {
@@ -1252,10 +1284,11 @@
             </div>
 
             <button type="button" class="voice-toggle-btn" id="btn-voice-toggle"><span id="btnVoiceToggle">Voice Briefing</span></button>
+            <button type="button" class="voice-toggle-btn" id="btn-copy-family">Copy Family Update</button>
           </div>
         </div>
 
-        <div class="leadtime-note">Live METAR RVR + solar burn-off spots fog holds 2-3 hrs before airline SMS.</div>
+        <div class="leadtime-note" id="leadtime-note">Live METAR RVR + solar burn-off spots fog holds 2-3 hrs before airline SMS.</div>
 
         <!-- 4 Horizontal Clickable Departure Window Cards -->
         <div class="window-cards-grid" id="windowCards" role="radiogroup" aria-label="Departure time window"></div>
@@ -1381,6 +1414,12 @@
                     <div class="aws-val" id="aws-backend">--</div>
                   </div>
                 </div>
+
+                <div class="race-bar">
+                  <div class="aws-key" style="margin-bottom: 0;">LIVE CONCURRENCY &amp; IDEMPOTENCY PROOF</div>
+                  <button type="button" class="pill-btn" id="btn-run-race">Run 50-Thread Race Test</button>
+                </div>
+                <div class="race-result-box" id="race-result-box">Click to race 50 concurrent threads against the state_epoch transition lock and watch idempotency guard.</div>
 
                 <div class="aws-key" style="margin-bottom: 8px;">CHRONOLOGICAL STATE TRANSITION HISTORY</div>
                 <table class="history-table">
@@ -1672,6 +1711,114 @@
       }).toUpperCase() + ' IST';
     }
 
+    function computeCabAdvisory(d, dest, reqMin, destReqMin) {
+      if (!d) return { active: false, text: 'Live METAR RVR + solar burn-off spots fog holds 2-3 hrs before airline SMS.', shortText: '' };
+
+      const origLive = Number(d.effective_rvr_m || 0);
+      const destLive = dest ? Number(dest.effective_rvr_m || 0) : origLive;
+      const origNeed = Number(reqMin || 50);
+      const destNeed = dest ? Number(destReqMin || 50) : origNeed;
+
+      const foggyNow = origLive < origNeed || origLive < 800 || (dest && (destLive < destNeed || destLive < 800));
+      if (!foggyNow) {
+        return {
+          active: false,
+          text: 'Live METAR RVR + solar burn-off spots fog holds 2-3 hrs before airline SMS.',
+          shortText: ''
+        };
+      }
+
+      const burnoff = Array.isArray(d.hourly_burnoff) ? d.hourly_burnoff : [];
+      const destBurnoff = dest && Array.isArray(dest.hourly_burnoff) ? dest.hourly_burnoff : [];
+      const maxLen = dest ? Math.min(burnoff.length, destBurnoff.length || burnoff.length) : burnoff.length;
+
+      const origTarget = Math.max(origNeed, 800);
+      const destTarget = Math.max(destNeed, 800);
+      let clearIso = '';
+      let fallbackIso = '';
+
+      for (let i = 1; i < maxLen; i++) {
+        const oVis = Number(burnoff[i].visibility_m || 0);
+        const dVis = dest ? (destBurnoff[i] ? Number(destBurnoff[i].visibility_m || 0) : destLive) : oVis;
+        if (oVis >= origTarget && dVis >= destTarget) {
+          clearIso = burnoff[i].time_utc || '';
+          break;
+        }
+        if (!fallbackIso && oVis >= origNeed && dVis >= destNeed) {
+          fallbackIso = burnoff[i].time_utc || '';
+        }
+      }
+
+      const chosen = clearIso || fallbackIso;
+      if (chosen) {
+        const ist = formatTimeIst(chosen);
+        const shortText = 'Cab Advisory: Hold leaving until ~' + ist + '.';
+        return {
+          active: true,
+          text: 'Cab Advisory: Hold leaving until ~' + ist + ' when solar burn-off clears minimums (live METAR + Open-Meteo).',
+          shortText: shortText
+        };
+      }
+
+      const persistShort = 'Cab Advisory: Fog persists across the forecast horizon. Verify boarding gate before leaving.';
+      return {
+        active: true,
+        text: persistShort,
+        shortText: persistShort
+      };
+    }
+
+    function buildFamilyUpdateText() {
+      const d = state.airportData;
+      if (!d) return '';
+      const dest = getActiveDest();
+      const reqMin = getAirportReqMin(d);
+      const destReqMin = dest ? getAirportReqMin(dest) : reqMin;
+      const origVis = Number(d.effective_rvr_m || 0);
+      const destVis = dest ? Number(dest.effective_rvr_m || 0) : origVis;
+      const routeTag = dest ? (d.iata + ' -> ' + dest.iata) : d.iata;
+      const headlineEl = document.getElementById('heroHeadline');
+      const headline = headlineEl ? headlineEl.textContent.trim() : '';
+      const visSummary = dest
+        ? (d.iata + ' ' + formatVisHuman(origVis) + ', ' + dest.iata + ' ' + formatVisHuman(destVis))
+        : (formatVisHuman(origVis) + ' visibility');
+      const cab = computeCabAdvisory(d, dest, reqMin, destReqMin);
+      const lines = [
+        'FogGate Flight Check (' + routeTag + '):',
+        headline + ' (' + visSummary + ')'
+      ];
+      if (cab.shortText) lines.push(cab.shortText);
+      const hindiLine = dest
+        ? ('Hindi: ' + d.city + ' (' + d.iata + ') mein drishyata ' + formatVisHuman(origVis) + ' aur ' + dest.city + ' (' + dest.iata + ') mein ' + formatVisHuman(destVis) + ' hai. Flight status verify karke hi ghar se niklein.')
+        : ('Hindi: ' + d.city + ' airport par abhi drishyata ' + formatVisHuman(origVis) + ' hai. Flight status verify karke hi ghar se niklein.');
+      lines.push(hindiLine);
+      return lines.join('\n');
+    }
+
+    function copyTextWithFallback(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        });
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Promise.resolve();
+    }
+
     function speakLocalBriefing(text) {
       if (!('speechSynthesis' in window) || !text) return false;
       window.speechSynthesis.cancel();
@@ -1932,6 +2079,14 @@
 
       renderWindowCards(d, reqMin);
 
+      // Exact IST Cab Wake-Up Advisory
+      const cabAdv = computeCabAdvisory(d, dest, reqMin, destReqMin);
+      const leadNote = document.getElementById('leadtime-note');
+      if (leadNote) {
+        leadNote.textContent = cabAdv.text;
+        leadNote.classList.toggle('advisory-active', cabAdv.active);
+      }
+
       // Replay Banner
       const replayBanner = document.getElementById('replay-banner');
       if (replayBanner) {
@@ -2171,6 +2326,54 @@
             }
           } else if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
+          }
+        });
+      }
+
+      const copyFamilyBtn = document.getElementById('btn-copy-family');
+      if (copyFamilyBtn) {
+        copyFamilyBtn.addEventListener('click', async () => {
+          const msg = buildFamilyUpdateText();
+          if (!msg) return;
+          await copyTextWithFallback(msg);
+          copyFamilyBtn.textContent = 'Copied (EN/HI)';
+          setTimeout(() => {
+            copyFamilyBtn.textContent = 'Copy Family Update';
+          }, 2200);
+        });
+      }
+
+      const runRaceBtn = document.getElementById('btn-run-race');
+      if (runRaceBtn) {
+        runRaceBtn.addEventListener('click', async () => {
+          const box = document.getElementById('race-result-box');
+          runRaceBtn.disabled = true;
+          runRaceBtn.textContent = 'Running 50 Threads...';
+          if (box) {
+            box.classList.remove('passed');
+            box.textContent = 'Synchronizing 50 concurrent threads on state_epoch and watch idempotency locks...';
+          }
+          try {
+            const resp = await fetch('/api/bench/race', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ workers: 50 })
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const res = await resp.json();
+            if (box) {
+              box.classList.add('passed');
+              box.textContent =
+                res.workers + ' threads | Transition lock: ' +
+                res.transition_winners + ' winner / ' + res.transition_fenced + ' fenced | Watch guard: ' +
+                res.watch_winners + ' winner / ' + res.watch_duplicates_blocked + ' blocked (409) | p50 ' +
+                res.p50_ms + ' ms, p95 ' + res.p95_ms + ' ms';
+            }
+          } catch (err) {
+            if (box) box.textContent = 'Race test failed: ' + err.message;
+          } finally {
+            runRaceBtn.disabled = false;
+            runRaceBtn.textContent = 'Run 50-Thread Race Test';
           }
         });
       }

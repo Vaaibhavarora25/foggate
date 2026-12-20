@@ -275,3 +275,21 @@ def test_deliver_live_push_ntfy_and_fallbacks(monkeypatch) -> None:
         assert err_res["delivered"] is False
         assert err_res["provider"] == "ntfy"
         assert "network down" in err_res["reason"]
+
+
+def test_concurrency_race_endpoint() -> None:
+    store = LocalFogStore()
+    suite = FakeFogSuite()
+    resp = handle_api_request(
+        _ev("POST", "/api/bench/race", {"workers": 50}),
+        store=store,
+        aws_suite=suite,
+    )
+    assert resp["statusCode"] == 200
+    data = json.loads(resp["body"])
+    assert data["workers"] == 50
+    assert data["transition_winners"] == 1
+    assert data["transition_fenced"] == 49
+    assert data["watch_winners"] == 1
+    assert data["watch_duplicates_blocked"] == 49
+    assert data["passed"] is True
