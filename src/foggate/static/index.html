@@ -105,28 +105,26 @@
 
     .rail-math-strip {
       display: none;
-      margin: -2px 0 12px;
-      padding: 6px 11px;
-      width: fit-content;
-      max-width: 100%;
-      background: rgba(11, 22, 40, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 8px;
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: #bae6fd;
-      line-height: 1.4;
+      margin: -4px 0 10px;
+      padding: 0;
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #94a3b8;
+      line-height: 1.45;
     }
 
-    .rail-math-strip.risk {
+    .rail-math-strip strong {
+      font-weight: 700;
+      color: #6ee7b7;
+    }
+
+    .rail-math-strip.risk strong {
       color: #fde68a;
-      border-color: rgba(245, 158, 11, 0.4);
     }
 
-    .rail-math-strip.missed {
+    .rail-math-strip.missed strong {
       color: #fca5a5;
-      border-color: rgba(239, 68, 68, 0.42);
     }
 
     #rail-fresh-patchy.active {
@@ -2292,6 +2290,16 @@
 
     let railApiSeq = 0;
 
+    function formatRailBreakdownHtml(layover, delayMin, walkMin, stationCode, bufMin, margin) {
+      const parts = [Number(layover) + 'm transfer'];
+      if (Number(delayMin) > 0) parts.push('~' + Number(delayMin) + 'm fog delay');
+      parts.push(Number(walkMin) + 'm ' + stationCode + ' walk');
+      parts.push(Number(bufMin) + 'm ' + (Number(bufMin) >= 20 ? 'patchy ' : '') + 'buffer');
+      const m = Number(margin);
+      const outcome = m >= 0 ? ('+' + m + 'm left') : (Math.abs(m) + 'm short');
+      return parts.join(' \u00B7 ') + ' \u00B7 <strong>' + outcome + '</strong>';
+    }
+
     function computeRailVerdictLocal(origSnap, destSnap, visM) {
       const oCode = (origSnap && origSnap.station_code) || state.currentRailCode || 'NDLS';
       const origR = RAIL_HUB_META[oCode] || RAIL_HUB_META.NDLS;
@@ -2308,10 +2316,7 @@
       const ageMin = Number(state.railDataAgeMin || 5);
       const staleBuf = Math.min(25, Math.max(5, Math.floor(ageMin / 3)));
       const margin = layover - delayMin - transferR.transferMin - staleBuf;
-      const mathLine =
-        layover + 'm transfer - ' + delayMin + 'm fog delay - ' +
-        transferR.transferMin + 'm ' + transferR.code + ' walk - ' +
-        staleBuf + 'm update buffer = ' + (margin >= 0 ? '+' : '') + margin + 'm margin';
+      const mathHtml = formatRailBreakdownHtml(layover, delayMin, transferR.transferMin, transferR.code, staleBuf, margin);
       const kicker = destR
         ? (origR.name.toUpperCase() + ' -> ' + destR.name.toUpperCase())
         : (origR.name.toUpperCase() + ' (' + origR.code + ')');
@@ -2321,7 +2326,7 @@
           status: 'LIKELY_MISSED',
           tone: 'crimson',
           mathClass: 'missed',
-          mathLine: mathLine,
+          mathHtml: mathHtml,
           kicker: kicker,
           transferCode: transferR.code,
           headline: 'Connection at risk - Leg 1 delayed ~' + delayMin + ' min.',
@@ -2334,7 +2339,7 @@
           status: 'AT_RISK',
           tone: 'amber',
           mathClass: 'risk',
-          mathLine: mathLine,
+          mathHtml: mathHtml,
           kicker: kicker,
           transferCode: transferR.code,
           headline: 'Tight transfer - only ' + margin + ' min margin left.',
@@ -2346,7 +2351,7 @@
         status: 'SAFE',
         tone: '',
         mathClass: '',
-        mathLine: mathLine,
+        mathHtml: mathHtml,
         kicker: kicker,
         transferCode: transferR.code,
         headline: 'Your train connection looks safe.',
@@ -2374,9 +2379,16 @@
         if (!resp.ok || mySeq !== railApiSeq || state.travelMode !== 'trains' || state.scrubIndex !== 0) return;
         const apiRes = await resp.json();
         const strip = document.getElementById('rail-math-strip');
-        if (strip && apiRes.alert_decision_reason) {
+        if (strip && typeof apiRes.effective_margin_min === 'number') {
           strip.style.display = 'block';
-          strip.textContent = apiRes.alert_decision_reason;
+          strip.innerHTML = formatRailBreakdownHtml(
+            apiRes.scheduled_layover_min,
+            apiRes.estimated_delay_min,
+            apiRes.platform_transfer_min,
+            apiRes.transfer_station_code,
+            apiRes.patchy_update_buffer_min,
+            apiRes.effective_margin_min
+          );
           strip.className = 'rail-math-strip' + (
             apiRes.connection_status === 'LIKELY_MISSED' ? ' missed' :
             (apiRes.connection_status === 'AT_RISK' ? ' risk' : '')
@@ -3139,7 +3151,7 @@
         if (plate && rv.transferCode) plate.textContent = rv.transferCode;
         if (mathStrip) {
           mathStrip.style.display = 'block';
-          mathStrip.textContent = rv.mathLine;
+          mathStrip.innerHTML = rv.mathHtml;
           mathStrip.className = 'rail-math-strip' + (rv.mathClass ? (' ' + rv.mathClass) : '');
         }
         if (idx === 0) syncLiveRailFromBackend(d, dest);
