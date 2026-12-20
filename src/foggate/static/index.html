@@ -3226,8 +3226,9 @@
         setElText('verdictPill', 'CLEAR SKIES');
       }
 
+      const origTag = isTrainMode ? (d.station_code || state.currentRailCode) : (d.iata || d.icao);
       setElText('action-strip-cat', formatCat(d.cat_category));
-      setElText('metricVis', dest ? (d.iata + ' ' + origHuman) : visHuman);
+      setElText('metricVis', dest ? (origTag + ' ' + origHuman) : visHuman);
       setElText('metricTemp', tempText);
       setElText('metricWind', windKmh + ' km/h');
 
@@ -3257,7 +3258,9 @@
           setElText(
             'replayBanner',
             destReplay && !origReplay
-              ? 'Viewing Jan 14, 2024 Delhi Blackout Replay as destination (' + d.iata + ' -> DEL)'
+              ? (isTrainMode
+                  ? 'Viewing Jan 14, 2024 Delhi Blackout Replay as transfer (' + origTag + ' -> NDLS)'
+                  : 'Viewing Jan 14, 2024 Delhi Blackout Replay as destination (' + origTag + ' -> DEL)')
               : 'Viewing Jan 14, 2024 Delhi Fog Blackout Replay'
           );
         } else {
@@ -3286,7 +3289,21 @@
       }
 
       updatePixelFog(visM);
-      renderTechnicalDetails(isTrainMode ? (state.airportData || d) : d);
+      if (isTrainMode) {
+        const traceSrc = (RAIL_HUB_META[d.station_code] && RAIL_HUB_META[d.station_code].metarIcao && state.airportsByIcao[RAIL_HUB_META[d.station_code].metarIcao])
+          || state.airportData
+          || {};
+        renderTechnicalDetails(Object.assign({}, traceSrc, d, {
+          state_epoch: traceSrc.state_epoch,
+          prev_cat: traceSrc.prev_cat,
+          sfn_execution_arn: traceSrc.sfn_execution_arn,
+          polly_key: traceSrc.polly_key,
+          history: traceSrc.history,
+          opensky: traceSrc.opensky
+        }));
+      } else {
+        renderTechnicalDetails(d);
+      }
     }
 
     function renderTechnicalDetails(d) {
@@ -3425,28 +3442,27 @@
       });
 
       const meta = RAIL_HUB_META[state.currentRailCode];
-      if (meta && meta.metarIcao && CITY_LABELS[meta.metarIcao]) {
+      if (meta && meta.metarIcao && CITY_LABELS[meta.metarIcao] && !state.airportsByIcao[meta.metarIcao]) {
         const res = await fetch('/api/airports/' + encodeURIComponent(meta.metarIcao));
         if (res.ok) {
           const detail = await res.json();
-          state.airportData = detail;
           if (detail && detail.icao) state.airportsByIcao[detail.icao] = detail;
         }
       }
+      renderCityPills();
       renderHero();
       await loadWatches();
     }
 
     async function loadAirportDetail(icao) {
-      const prevOrigin = state.currentIcao;
       state.currentIcao = icao;
       state.scrubIndex = 0;
 
-      // Guard against origin == destination collision when switching hubs
+      // Clear destination cleanly if switching origin onto the previously selected destination
       if (state.destIcao && state.destIcao === icao) {
-        state.destIcao = (prevOrigin && prevOrigin !== icao) ? prevOrigin : '';
+        state.destIcao = '';
         const sel = document.getElementById('dest-select');
-        if (sel) sel.value = state.destIcao;
+        if (sel) sel.value = '';
       }
       if (typeof window.__refreshDestLabels === 'function') window.__refreshDestLabels();
 
@@ -3636,6 +3652,11 @@
       if (modeFlightsBtn) {
         modeFlightsBtn.addEventListener('click', () => {
           state.travelMode = 'flights';
+          state.scrubIndex = 0;
+          state.destIcao = '';
+          if (state.airportsByIcao[state.currentIcao]) {
+            state.airportData = state.airportsByIcao[state.currentIcao];
+          }
           applyTravelModeUi();
         });
       }
@@ -3643,6 +3664,10 @@
       if (modeTrainsBtn) {
         modeTrainsBtn.addEventListener('click', () => {
           state.travelMode = 'trains';
+          state.scrubIndex = 0;
+          if (!state.destRailCode || state.destRailCode === state.currentRailCode) {
+            state.destRailCode = state.currentRailCode === 'NDLS' ? 'CNB' : 'NDLS';
+          }
           applyTravelModeUi();
         });
       }
