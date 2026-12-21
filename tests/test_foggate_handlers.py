@@ -707,6 +707,13 @@ def test_corridor_replay_updates_all_airports_and_rail_hubs(monkeypatch) -> None
     assert hubs["LKO"]["effective_rvr_m"] == 250
     assert hubs["JAT"]["effective_rvr_m"] == 2400
 
+    pnbe_resp = handle_api_request(
+        _ev("POST", "/api/replay", {"icao": "PNBE", "enabled": True, "corridor": True}),
+        store=store,
+        aws_suite=suite,
+    )
+    assert pnbe_resp["statusCode"] == 200
+
 
 def test_audit_fixes_triggered_by_dlq_retry_and_corridor_watch_dispatch(monkeypatch) -> None:
     import urllib.error

@@ -265,7 +265,11 @@ def handle_api_request(
     if method == "POST" and path == "/api/replay":
         body = _parse_body(event)
         raw_code = str(body.get("icao") or "VIDP").upper()
-        icao = str(RAIL_HUBS[raw_code]["metar_icao"] or "VIDP") if raw_code in RAIL_HUBS else raw_code
+        if raw_code in RAIL_HUBS:
+            mapped = str(RAIL_HUBS[raw_code]["metar_icao"] or "VIDP")
+            icao = mapped if mapped in AIRPORTS else "VIDP"
+        else:
+            icao = raw_code
         if icao not in AIRPORTS:
             return _json_resp(400, {"error": "unknown_icao", "icao": raw_code})
         is_corridor = bool(body.get("corridor", False))
